@@ -20,6 +20,10 @@ extends FlightAssist
 ## Pilot reaction time used for the ground-avoidance prediction, and the minimum clearance.
 @export var ground_reaction_time: float = 0.8
 @export var ground_clearance: float = 60.0
+## Feed-forward of the aim's own rotation rate (1 = full), so a moving aim is tracked
+## without lag, and the low-pass time constant that smooths per-frame mouse steps.
+@export var aim_rate_feed_forward: float = 1.0
+@export var aim_rate_filter_time: float = 0.06
 
 ## Set every tick by the aircraft.
 var instructor_enabled: bool = false
@@ -29,6 +33,8 @@ var ground_height: float = 0.0
 ## Outputs for HUD/tests.
 var avoiding_ground: float = 0.0
 var override_weight: Vector3 = Vector3.ZERO
+var aim_rate: Vector3 = Vector3.ZERO
+var _last_target: Vector3 = Vector3.ZERO
 
 func update(delta: float) -> void:
 	enable_flight_assist = instructor_enabled
@@ -39,10 +45,31 @@ func update(delta: float) -> void:
 	super.update(delta)
 
 func _init() -> void:
-	# Roll error below is an angle (rad), not the addon's lateral acceleration.
-	direction_roll_pid = aero_PID.new(2.5, 0.0, 0.15)
-	direction_pitch_pid = aero_PID.new(6.0, 0.4, 0.6, true, -0.5, 0.5)
-	direction_yaw_pid = aero_PID.new(8.0, 0.5, 0.0, true, -0.3, 0.3)
+	# Outer loop: angle error (rad) -> rate demand (fraction of max_angular_rates).
+	# Roll error is an angle here, not the addon's lateral acceleration.
+	direction_roll_pid = aero_PID.new(2.0, 0.0, 0.35)
+	direction_pitch_pid = aero_PID.new(2.3, 0.3, 0.05, true, -0.3, 0.3)
+	direction_yaw_pid = aero_PID.new(12.0, 0.0, 0.0)
+	# Inner loop: body-rate error (rad/s) -> control surface command. The addon's defaults
+	# are mostly integral, which makes the nose slow to settle.
+	pitch_assist_pid = aero_PID.new(PITCH_RATE_GAINS.x, PITCH_RATE_GAINS.y, PITCH_RATE_GAINS.z, true, -0.25, 0.25)
+	yaw_assist_pid = aero_PID.new(YAW_RATE_GAINS.x, YAW_RATE_GAINS.y, YAW_RATE_GAINS.z, true, -0.2, 0.2)
+	roll_assist_pid = aero_PID.new(ROLL_RATE_GAINS.x, ROLL_RATE_GAINS.y, ROLL_RATE_GAINS.z, true, -0.2, 0.2)
+
+const PITCH_RATE_GAINS := Vector3(2.0, 4.0, 0.0)
+const YAW_RATE_GAINS := Vector3(3.0, 1.0, 0.0)
+const ROLL_RATE_GAINS := Vector3(0.3, 0.3, 0.0)
+
+## Body-frame rotation rate of the aim direction itself, low-pass filtered.
+func _update_aim_rate(target_world: Vector3, delta: float) -> void:
+	var raw := Vector3.ZERO
+	if _last_target != Vector3.ZERO and delta > 0.0:
+		var axis := _last_target.cross(target_world)
+		var angle := _last_target.angle_to(target_world)
+		if axis.length() > 1e-9:
+			raw = (axis.normalized() * minf(angle / delta, 3.0)) * global_transform.basis
+	_last_target = target_world
+	aim_rate = aim_rate.lerp(raw, minf(1.0, delta / aim_rate_filter_time))
 
 ## Steering law. Replaces the addon's target_direction(), which steers pitch/yaw by the nose
 ## but rolls by the velocity vector; when those disagree it settles banked and slipping a
@@ -53,6 +80,7 @@ func _init() -> void:
 ##  - yaw: only for fine corrections when the aim is within a few degrees of the nose.
 func _autopilot(delta: float) -> Vector3:
 	var basis := global_transform.basis
+	_update_aim_rate(direction_target.normalized(), delta)
 	var target := direction_target.normalized() * basis
 	var off_angle := target.angle_to(Vector3.FORWARD)
 	var pitch_error := atan2(target.y, -target.z)
@@ -60,7 +88,11 @@ func _autopilot(delta: float) -> Vector3:
 	if disable_yaw_on_immelmann and absf(pitch_error) >= PI * 0.5:
 		yaw_error = 0.0
 	var speed := maxf(linear_velocity.length(), 1.0)
-	var wanted := (target - Vector3.FORWARD) * speed * 2.0 + Vector3.UP * 9.81 * basis
+	# Acceleration that swings the nose onto the aim, plus the turn acceleration the aim's own
+	# motion asks for (aim_rate x velocity, body frame); without the latter the bank in a
+	# steady turn could only come from a steady lag.
+	var turn_accel := aim_rate.cross(linear_velocity * basis) * aim_rate_feed_forward
+	var wanted := (target - Vector3.FORWARD) * speed * 2.0 + Vector3.UP * 9.81 * basis + turn_accel
 	var roll_error := 0.0
 	if Vector2(wanted.x, wanted.y).length() > 0.5:
 		roll_error = atan2(-wanted.x, wanted.y)
@@ -70,7 +102,8 @@ func _autopilot(delta: float) -> Vector3:
 	direction_pitch_pid.update(delta, pitch_error)
 	direction_yaw_pid.update(delta, yaw_error)
 	direction_roll_pid.update(delta, roll_error)
-	return Vector3(direction_pitch_pid.output, direction_yaw_pid.output, direction_roll_pid.output).clamp(-Vector3.ONE, Vector3.ONE)
+	var ff := Vector3(aim_rate.x / max_angular_rates.x, aim_rate.y / max_angular_rates.y, 0.0) * aim_rate_feed_forward
+	return (Vector3(direction_pitch_pid.output, direction_yaw_pid.output, direction_roll_pid.output) + ff).clamp(-Vector3.ONE, Vector3.ONE)
 
 func target_direction(delta: float) -> void:
 	if not enable_target_direction:
@@ -93,8 +126,25 @@ func target_direction(delta: float) -> void:
 		lerpf(auto.y, manual.y, override_weight.y),
 		lerpf(auto.z, manual.z, override_weight.z)).clamp(-Vector3.ONE, Vector3.ONE)
 
+## Rate loop. Replaces the addon's flight_assist(): there the G limiter rescales the whole
+## pitch-rate range (at low speed max rate 1.3 -> ~0.6 rad/s), which silently halves every
+## pitch demand. Here the G limit only caps the demand. Also an AoA limiter that eases the
+## pull only, instead of scaling all axes.
 func flight_assist(delta: float) -> void:
-	super.flight_assist(delta)
+	var demand := control_input * max_angular_rates
+	if enable_g_limiter and air_speed > 1.0:
+		var zero_effort_g := global_transform.basis.y.dot(Vector3.DOWN)
+		var pos_rate := maxf(0.0, (g_limit + zero_effort_g) * 9.81 / air_speed)
+		var neg_rate := maxf(0.0, (negative_g_limit - zero_effort_g) * 9.81 / air_speed)
+		demand.x = clampf(demand.x, -neg_rate, pos_rate)
+	angular_rate_error = demand - local_angular_velocity
+	control_command = Vector3(
+		pitch_assist_pid.update(delta, angular_rate_error.x),
+		yaw_assist_pid.update(delta, angular_rate_error.y),
+		roll_assist_pid.update(delta, angular_rate_error.z))
+	if enable_control_adjustment:
+		control_command *= FlightAssist.get_control_adjustment_factor(air_speed, air_density, tuned_airspeed, tuned_density, min_accounted_airspeed, min_accounted_air_density)
+	control_command = control_command.clamp(-Vector3.ONE, Vector3.ONE)
 	var alpha_deg := rad_to_deg(angle_of_attack)
 	if control_command.x > 0.0 and alpha_deg > alpha_limit_deg:
 		control_command.x *= clampf(1.0 - (alpha_deg - alpha_limit_deg) / alpha_limit_band_deg, 0.0, 1.0)

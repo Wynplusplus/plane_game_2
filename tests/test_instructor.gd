@@ -68,3 +68,45 @@ func test_no_ground_avoidance_when_high() -> void:
 	await run(3.0)
 	check(ac.instructor().avoiding_ground == 0.0, "ground avoidance active at %.0f m" % ac.altitude)
 	check(ac.linear_velocity.normalized().y < -0.2, "did not follow a moderate dive aim")
+
+func test_low_speed_disturbance_damps() -> void:
+	# The rate loop must stay stable at low speed, where the airframe responds slowly.
+	for id: String in ["spitfire_mk5", "bf109_f4", "p51d"]:
+		var ac := spawn(load("res://aircraft/data/%s.gd" % id).make(), 800.0, 62.0)
+		ac.angular_velocity = ac.global_basis * Vector3(0.6, 0.1, 0.8)
+		await run(7.0)
+		var rates := ac.local_angular_velocity
+		note("%s after kick at 220 km/h: rates %s, g %.2f" % [id, rates, ac.g_load])
+		check(rates.length() < 0.05 and absf(ac.g_load - 1.0) < 0.15, "%s still oscillating: %s" % [id, rates])
+		cleanup()
+
+func test_aim_tracking_has_no_lag() -> void:
+	# Aim swinging at 10 deg/s (a steady mouse movement): the nose must stay on it.
+	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	await run(2.0)
+	var aim := Vector3.FORWARD
+	var worst := 0.0
+	for i in 6 * TICKS_PER_SECOND:
+		aim = Basis(Vector3.UP, deg_to_rad(-10.0) / TICKS_PER_SECOND) * aim
+		ac.pilot.aim_dir = aim
+		await tree.physics_frame
+		if i > 3 * TICKS_PER_SECOND:
+			worst = maxf(worst, rad_to_deg((-ac.global_basis.z).angle_to(aim)))
+	note("tracking 10 deg/s: worst nose error %.2f deg" % worst)
+	check(worst < 0.6, "nose lags the aim by %.2f deg" % worst)
+
+func test_small_aim_step_is_quick() -> void:
+	# A 3 deg flick up or sideways settles within 0.5 deg quickly.
+	for dir: Vector3 in [Vector3(0, 0.0524, -1).normalized(), Vector3(0.0524, 0, -1).normalized()]:
+		var ac := spawn(Spit.make(), 1500.0, 110.0)
+		await run(1.0)
+		ac.pilot.aim_dir = dir
+		var t := -1.0
+		for i in 3 * TICKS_PER_SECOND:
+			await tree.physics_frame
+			if (-ac.global_basis.z).angle_to(dir) < deg_to_rad(0.5):
+				t = i / float(TICKS_PER_SECOND)
+				break
+		note("3 deg step %s: within 0.5 deg after %.2f s" % [dir, t])
+		check(t > 0.0 and t < 0.9, "3 deg step took %.2f s" % t)
+		cleanup()

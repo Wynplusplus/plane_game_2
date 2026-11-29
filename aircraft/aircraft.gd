@@ -123,7 +123,9 @@ func _make_instructor() -> InstructorAssist:
 	assist.negative_g_limit = spec.negative_g_limit
 	assist.alpha_limit_deg = spec.alpha_limit_deg
 	assist.tuned_airspeed = spec.tuned_airspeed
-	assist.min_accounted_airspeed = spec.tuned_airspeed * 0.6
+	# Below the tuning speed the dynamic-pressure scaling would raise the rate-loop gains
+	# (up to 2.8x at 0.6); with the slower low-speed airframe that oscillates.
+	assist.min_accounted_airspeed = spec.tuned_airspeed * 0.85
 	return assist
 
 func _section(part: String, chord: float, span: float, ar: float, pos: Vector3, basis_: Basis) -> LiftSurface3D:

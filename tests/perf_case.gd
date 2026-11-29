@@ -15,7 +15,11 @@ func _hold_altitude(ac: Aircraft, alt: float, state: Dictionary) -> void:
 	var err := alt - ac.altitude
 	state.i = clampf(state.get("i", 0.0) + err / TICKS_PER_SECOND, -200.0, 200.0)
 	var angle := clampf(0.004 * err + 0.0008 * state.i - 0.03 * ac.linear_velocity.y, -0.15, 0.15)
-	var h := Vector3(ac.linear_velocity.x, 0, ac.linear_velocity.z).normalized()
+	# Fixed heading: an aim derived from the aircraft's own velocity would close a positive
+	# feedback loop through the instructor's aim-rate feed-forward.
+	if not state.has("heading"):
+		state.heading = Vector3(ac.linear_velocity.x, 0, ac.linear_velocity.z).normalized()
+	var h: Vector3 = state.heading
 	ac.pilot.aim_dir = h * cos(angle) + Vector3.UP * sin(angle)
 
 ## Specific excess power (m/s) at true airspeed `tas` (m/s), altitude `alt`, throttle.

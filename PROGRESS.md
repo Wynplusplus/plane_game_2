@@ -1,5 +1,21 @@
 # Progress
 
+## 2026-11-29 · Mouse aim tightened (user feedback: nose did not snap to the aim)
+- Measured first (`tests/diag_aim.gd`): 3 deg flicks took ~1 s, tracking a moving aim lagged
+  1.6 deg at 5 deg/s, 10 deg steps wandered.
+- Causes and fixes in `InstructorAssist`:
+  - own rate loop: the addon's G limiter rescaled the whole pitch-rate range (max 1.3 ->
+    ~0.6 rad/s at low speed), halving every demand; now it only caps the demand;
+  - stronger inner rate gains (the addon defaults are mostly integral);
+  - feed-forward of the aim's own rotation rate, and of the turn acceleration it implies
+    into the bank law (otherwise a steady turn needs a steady lag to hold its bank);
+  - yaw used for small corrections, extra roll damping;
+  - dynamic-pressure gain scaling limited below the tuning speed (low-speed oscillation).
+- Result: 3 deg flick up 0.23 s, sideways 0.41 s; tracking error 0.28 deg at 10 deg/s;
+  low-speed disturbances damp on all three aircraft. New tests for all three.
+- Perf harness holds a fixed heading (an aim derived from the aircraft's own velocity forms
+  a positive feedback loop through the feed-forward; bots must not do that either).
+
 ## 2026-11-29 · M2 flight-model tuning
 - Performance harness (`tests/perf_case.gd`): specific excess power in held level flight;
   top speed = secant root of Ps(V), best climb = max Ps over an IAS scan.
