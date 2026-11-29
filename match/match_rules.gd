@@ -19,6 +19,12 @@ const REPAIR_TIME := 15.0         # s stopped on the own airfield
 const AIRFIELD_RADIUS := 900.0
 
 var world: TerrainWorld
+# Per-match values (server config); the constants above are the defaults.
+var start_tickets := TICKETS
+var kill_cost := KILL_COST
+var ground_cost := GROUND_COST
+var duration := DURATION
+var marker_range := ENEMY_MARKER_RANGE
 var tickets := {0: TICKETS, 1: TICKETS}
 var time_left := DURATION
 var pilots: Dictionary = {}        # Aircraft -> {name, team, kills, ground_kills, alive, score, is_player}
@@ -32,6 +38,28 @@ var _repair: Dictionary = {}       # Aircraft -> seconds stopped on the own airf
 
 func setup(battle_world: TerrainWorld) -> void:
 	world = battle_world
+
+## Rule values from a server config: tickets, kill_cost, ground_cost, duration_min,
+## marker_range (missing keys keep the defaults).
+func configure(cfg: Dictionary) -> void:
+	start_tickets = int(cfg.get("tickets", TICKETS))
+	kill_cost = int(cfg.get("kill_cost", KILL_COST))
+	ground_cost = int(cfg.get("ground_cost", GROUND_COST))
+	duration = float(cfg.get("duration_min", DURATION / 60.0)) * 60.0
+	marker_range = float(cfg.get("marker_range", ENEMY_MARKER_RANGE))
+	tickets = {0: start_tickets, 1: start_tickets}
+	time_left = duration
+
+func to_config() -> Dictionary:
+	return {"tickets": start_tickets, "kill_cost": kill_cost, "ground_cost": ground_cost,
+		"duration_min": duration / 60.0, "marker_range": marker_range}
+
+## Takes an aircraft out of the match without it counting as a loss (a bot making room
+## for a joining player).
+func unregister_aircraft(ac: Aircraft) -> void:
+	pilots.erase(ac)
+	_outside.erase(ac)
+	_repair.erase(ac)
 
 func register_aircraft(ac: Aircraft, pilot_name: String, is_player := false) -> void:
 	pilots[ac] = {"name": pilot_name, "team": ac.team, "kills": 0, "ground_kills": 0, "alive": true, "score": 0, "is_player": is_player}
@@ -56,11 +84,11 @@ func alive_count(team: int) -> int:
 			n += 1
 	return n
 
-## Enemy markers are shown only within ENEMY_MARKER_RANGE; friends always.
+## Enemy markers are shown only within marker_range; friends always.
 func marker_visible(viewer: Aircraft, other: Aircraft) -> bool:
 	if other.team == viewer.team:
 		return true
-	return viewer.global_position.distance_to(other.global_position) <= ENEMY_MARKER_RANGE
+	return viewer.global_position.distance_to(other.global_position) <= marker_range
 
 func _on_shot_down(ac: Aircraft, attacker: Node, cause: String) -> void:
 	if not pilots.has(ac) or not pilots[ac].alive:
@@ -86,7 +114,7 @@ func _on_lost(ac: Aircraft) -> void:
 		pilots[ac].alive = false
 		return
 	pilots[ac].alive = false
-	_take_tickets(ac.team, KILL_COST)
+	_take_tickets(ac.team, kill_cost)
 
 func _on_ground_destroyed(unit: GroundUnit, attacker: Node) -> void:
 	if mirror:
@@ -95,7 +123,7 @@ func _on_ground_destroyed(unit: GroundUnit, attacker: Node) -> void:
 		pilots[attacker].ground_kills += 1
 		pilots[attacker].score += 40
 		event.emit("%s destroyed a %s" % [pilots[attacker].name, unit.kind])
-	_take_tickets(unit.team, GROUND_COST)
+	_take_tickets(unit.team, ground_cost)
 
 func _take_tickets(team: int, amount: int) -> void:
 	tickets[team] = maxi(0, tickets[team] - amount)

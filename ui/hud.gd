@@ -176,7 +176,7 @@ func _draw_match() -> void:
 	var bar := 220.0
 	for k in 2:
 		var team: int = own if k == 0 else 1 - own
-		var frac: float = rules.tickets[team] / float(MatchRules.TICKETS)
+		var frac: float = rules.tickets[team] / float(maxi(rules.start_tickets, 1))
 		var x := w * 0.5 - 40.0 - bar if k == 0 else w * 0.5 + 40.0
 		var col := COL_FRIEND if k == 0 else COL_ENEMY
 		draw_rect(Rect2(x, 14, bar, 12), Color(0, 0, 0, 0.35))

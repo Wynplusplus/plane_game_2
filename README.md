@@ -5,7 +5,8 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **R1** content packs: aircraft, maps and gun types are validated JSON data
+Status: **R2** servers: `server.cfg` (`docs/hosting.md`), map rotation, bots fill the teams,
+and joining players download the server's aircraft and maps. **R1** content packs: aircraft, maps and gun types are validated JSON data
 (`docs/modding.md`); five aircraft (Spitfire Mk Vb, Hurricane Mk IIC, Bf 109 F-4,
 Fw 190 A-4, P-51D) and two maps (Channel Coast, Alpine Valley). Road to 1.0:
 `docs/release_plan.md`.
@@ -21,7 +22,7 @@ flatpak run org.godotengine.Godot --path .            # menu → hangar → batt
 flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --map=valley --aircraft=p51d --bots=6 --runway --skill=0.7
 flatpak run org.godotengine.Godot --path . res://scenes/test_flight.tscn   # free flight
 # multiplayer: host from the menu, or a dedicated server + clients
-flatpak run org.godotengine.Godot --headless --path . res://scenes/battle.tscn -- --dedicated=24680 --bots=4
+flatpak run org.godotengine.Godot --headless --path . res://scenes/battle.tscn -- --dedicated --config=server.cfg   # see docs/hosting.md
 flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --join=192.168.1.10:24680 --name=Me --aircraft=p51d
 flatpak run org.godotengine.Godot --path . -e         # editor
 tools/test.sh [filter]                                # headless tests

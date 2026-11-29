@@ -24,10 +24,10 @@ func _side(name_: String, cfg: Dictionary) -> Array:
 	return [vp, b]
 
 func _start() -> void:
-	var s := _side("ServerSide", {"net": "host", "port": PORT, "bots": 1, "aircraft": "spitfire_mk5"})
+	var s := _side("ServerSide", {"net": "host", "port": PORT, "bots": 2, "aircraft": "spitfire_mk5"})
 	server_vp = s[0]
 	server = s[1]
-	var c := _side("ClientSide", {"net": "client", "address": "127.0.0.1", "port": PORT, "aircraft": "p51d", "player_name": "Remote"})
+	var c := _side("ClientSide", {"net": "client", "address": "127.0.0.1", "port": PORT, "aircraft": "p51d", "player_name": "Remote", "spawn_delay": 0.0})
 	client_vp = c[0]
 	client = c[1]
 	# Headless: drive the client's aircraft directly, not from the (absent) mouse.

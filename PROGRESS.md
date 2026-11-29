@@ -1,5 +1,31 @@
 # Progress
 
+## 2026-11-29 · R2 per-server content, server config, map rotation
+- `server.cfg` (`ServerConfig`, `--config=`): name, port, max players, password, MOTD,
+  content folder and pack list, map rotation, team size (bots fill), bot skill, results time,
+  spawn delay, tickets/costs/duration/marker range, allowed aircraft per team. Bad values
+  fall back to defaults with warnings. Example: `docs/server.example.cfg`; guide:
+  `docs/hosting.md`.
+- Handshake with a protocol version and password; the server sends its info, its pack
+  manifest (id, version, SHA-256, size), the map and the player's team.
+- Content download: the client switches to exactly the server's packs (built-in, own or
+  cached copies with the same hash), and fetches missing ones over ENet (16 KB chunks on
+  their own channel). Only data files at allowed paths are accepted, sizes are capped by
+  the manifest, chunks must be in order, and the finished pack must hash to the announced
+  value before it goes to `user://content_cache/<hash>/` and through the normal validator.
+  A different core pack (game version) is refused with a message. Downloads can be turned
+  off in the multiplayer menu.
+- Matches: the battle scene can tear down and rebuild its world, so the server rotates maps
+  after the results without reconnecting. Clients load each map, then pick an aircraft
+  from the server's list for their team (spawn screen with a countdown; one life per
+  match). Bots fill both teams; a joining player takes the place of the team's bot that is
+  farthest from the enemy. Snapshots carry the match number, so late ones from the
+  previous map are ignored.
+- Rules (tickets, costs, duration, marker range) are per match and sent to clients.
+- Checked with two processes: a dedicated server with a config and a custom pack, plus a
+  client that downloaded the pack, flew the server's aircraft, and went through the
+  rotation. Known: snapshots with damage exceed one packet at about 6 aircraft (R3: quantise).
+
 ## 2026-11-29 · R1 data-driven content
 - Content packs: aircraft, maps and extra gun types are JSON (plus PNG heightmaps) in
   `content/<pack>/`, loaded and validated by `Content` (unknown fields, out-of-range values,

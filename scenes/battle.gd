@@ -1,12 +1,17 @@
 extends Node
-## A full battle against bots: two teams on the terrain map, match rules, ground targets.
-## Options (after --): --map=<id>, --aircraft=<id>, --enemy=<id>, --bots=<per team>, --runway (start on
-## the runway instead of in the air), --skill=<0..1>, --spectate (player is a bot too).
-## Settings from the menu (M7) arrive through `config`.
+## A battle: two teams on a map, match rules, ground targets. Offline against bots, as a
+## host or dedicated server (bots fill the teams; maps rotate after each match), as a
+## network client, or replaying a recording.
+## Options (after --): --map=<id>, --aircraft=<id>, --enemy=<id>, --bots=<aircraft per team>,
+## --runway (start on the runway), --skill=<0..1>, --spectate (the player is a bot too),
+## --host[=port], --dedicated[=port], --config=<server.cfg>, --join=<addr>[:port],
+## --password=<pw>, --name=<pilot>, --replay[=path].
+## Settings from the menu arrive through `config`.
 
-const NAMES := ["Ace", "Baker", "Charlie", "Dog", "Easy", "Fox", "George", "How", "Item", "Jig", "King", "Love"]
+const NAMES := ["Ace", "Baker", "Charlie", "Dog", "Easy", "Fox", "George", "How", "Item", "Jig", "King", "Love",
+	"Mike", "Nan", "Oboe", "Peter"]
 
-## Overrides from the menu: map, aircraft, enemy_aircraft, bots, runway_start, skill.
+## Overrides from the menu: map, aircraft, enemy_aircraft, bots, runway_start, skill, net, ...
 static var config: Dictionary = {}
 
 var world: TerrainWorld
@@ -15,17 +20,25 @@ var aircraft: Aircraft
 var rig: MouseAimRig
 var controller: PlayerController
 var hud: Hud
+var spawn_screen: SpawnScreen
 var bots: Array[BotController] = []
-var _opts := {}
 var net: NetSession
+## Server/offline settings (offline: built from the options).
+var server_cfg: ServerConfig
+var match_index := 0
+var _opts := {}
+var _next_match_in := -1.0             # server: seconds until the next map starts
 
 static func load_spec(id: String) -> AircraftSpec:
 	return Content.aircraft(id)
 
 func _options() -> Dictionary:
 	var o := {"map": "coast", "aircraft": "spitfire_mk5", "enemy_aircraft": "", "bots": 4, "runway_start": false, "skill": 0.55, "spectate": false,
-		"net": "offline", "address": "127.0.0.1", "port": NetSession.DEFAULT_PORT, "player_name": "Pilot"}
+		"net": "offline", "address": "127.0.0.1", "port": NetSession.DEFAULT_PORT, "port_set": false, "player_name": "Pilot",
+		"config_path": "", "password": "", "spawn_delay": -1.0, "allow_downloads": true}
 	o.merge(config, true)
+	if config.has("port"):
+		o.port_set = true
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map="):
 			o.map = arg.trim_prefix("--map=")
@@ -45,40 +58,34 @@ func _options() -> Dictionary:
 			o.net = "host"
 			if "=" in arg:
 				o.port = int(arg.get_slice("=", 1))
+				o.port_set = true
 		elif arg == "--dedicated" or arg.begins_with("--dedicated="):
 			o.net = "dedicated"
 			o.spectate = true
 			if "=" in arg:
 				o.port = int(arg.get_slice("=", 1))
+				o.port_set = true
+		elif arg.begins_with("--config="):
+			o.config_path = arg.trim_prefix("--config=")
 		elif arg.begins_with("--join="):
 			o.net = "client"
 			var target := arg.trim_prefix("--join=")
 			o.address = target.get_slice(":", 0)
 			if ":" in target:
 				o.port = int(target.get_slice(":", 1))
+		elif arg.begins_with("--password="):
+			o.password = arg.trim_prefix("--password=")
 		elif arg == "--replay" or arg.begins_with("--replay="):
 			o.net = "replay"
 			o.replay_path = arg.get_slice("=", 1) if "=" in arg else ""
 		elif arg.begins_with("--name="):
 			o.player_name = arg.trim_prefix("--name=")
+	if o.net == "dedicated":
+		o.spectate = true
 	return o
 
 func _ready() -> void:
 	_opts = _options()
-	var replay := {}
-	if _opts.net == "replay":
-		var path: String = _opts.get("replay_path", "")
-		if path == "":
-			path = NetSession.latest_replay()
-		_opts.replay_path = path
-		replay = NetSession.load_replay(path) if path != "" else {}
-		_opts.map = replay.get("map", "coast")
-	world = TerrainWorld.new(Content.map(_opts.map))
-	add_child(world)
-	rules = MatchRules.new()
-	rules.name = "Rules"
-	rules.setup(world)
-	world.add_child(rules)
 	rig = MouseAimRig.new()
 	add_child(rig)
 	controller = PlayerController.new()
@@ -88,61 +95,153 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.rig = rig
 	hud.controller = controller
-	hud.rules = rules
 	layer.add_child(hud)
-	rules.event.connect(hud.feed)
-	rules.repaired.connect(func(ac): if ac == aircraft: hud.flash("Repaired, rearmed and refuelled"))
-	rules.match_over.connect(func(_r): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
-	world.get_node("Projectiles").hit.connect(func(target, attacker, _at): if attacker == aircraft and (target is Aircraft or target is GroundUnit): hud.show_hit())
-	_spawn_ground_units()
+	spawn_screen = SpawnScreen.new()
+	layer.add_child(spawn_screen)
 	net = NetSession.new()
 	net.name = "Net"
 	net.battle = self
 	net.player_name = _opts.player_name
 	add_child(net)
-	if _opts.net == "replay":
-		_setup_mirror()
-		var path: String = _opts.replay_path
-		var data := replay
-		if data.is_empty():
-			hud.message = "No replay found" if path == "" else "Could not read %s" % path
-			return
-		controller.set_physics_process(false)
-		net.start_playback(data)
-		_replay_target = 0
-		_follow_replay_target()
-		hud.flash("Replay: Tab next aircraft, P pause, Shift/Ctrl speed")
+	spawn_screen.chosen.connect(func(id: String): _opts.aircraft = id; net.request_spawn(id))
+	match _opts.net:
+		"replay":
+			_start_replay()
+		"client":
+			_start_client()
+		_:
+			_start_authoritative()
+
+# ---- setup per mode ------------------------------------------------------------------
+
+## Offline, host or dedicated: this side simulates the battle.
+func _start_authoritative() -> void:
+	if _opts.config_path != "":
+		server_cfg = ServerConfig.load_file(_opts.config_path)
+		if _opts.port_set:
+			server_cfg.port = _opts.port
+	else:
+		server_cfg = ServerConfig.new()
+		server_cfg.maps = [_opts.map]
+		server_cfg.team_size = maxi(1, _opts.bots)
+		server_cfg.bot_skill = _opts.skill
+		server_cfg.port = _opts.port
+		if _opts.spawn_delay >= 0.0:
+			server_cfg.spawn_delay = _opts.spawn_delay
+	Content.restore_local()
+	if server_cfg.content_dir != "":
+		Content.load_dir(server_cfg.content_dir)
+	Content.restrict_to(server_cfg.packs)
+	server_cfg.validate_content()
+	for w in server_cfg.warnings:
+		push_warning("server config: " + w)
+	start_match(server_cfg.maps[0])
+	if _opts.net in ["host", "dedicated"]:
+		var err := net.host(server_cfg.port, server_cfg.max_players)
+		var text := "Hosting \"%s\" on port %d" % [server_cfg.name, server_cfg.port] if err == OK else "Could not host: %s" % error_string(err)
+		hud.flash(text)
+		print("net: " + text)
+
+func _start_client() -> void:
+	hud.message = "Connecting to %s:%d ..." % [_opts.address, _opts.port]
+	net.connection_failed.connect(func(): hud.message = "Connection failed")
+	net.disconnected.connect(func(): hud.message = "Disconnected from the server" if hud.message == "" else hud.message)
+	net.password = _opts.password
+	net.allow_downloads = _opts.allow_downloads
+	var err := net.join(_opts.address, _opts.port)
+	if err != OK:
+		hud.message = "Could not connect (%s)" % error_string(err)
+
+func _start_replay() -> void:
+	var path: String = _opts.get("replay_path", "")
+	if path == "":
+		path = NetSession.latest_replay()
+	var data := NetSession.load_replay(path) if path != "" else {}
+	start_match(data.get("map", "coast"), {}, true)
+	if data.is_empty():
+		hud.message = "No replay found" if path == "" else "Could not read %s" % path
 		return
-	if _opts.net == "client":
+	controller.set_physics_process(false)
+	net.start_playback(data)
+	_replay_target = 0
+	_follow_replay_target()
+	hud.flash("Replay: Tab next aircraft, P pause, Shift/Ctrl speed")
+
+# ---- matches -------------------------------------------------------------------------
+
+## Builds the map and the rules for a new match (any previous match is removed first).
+## `mirror`: a network client or replay, which only shows what the server decides.
+func start_match(map_id: String, rules_cfg := {}, mirror := false) -> void:
+	_clear_match()
+	world = TerrainWorld.new(Content.map(map_id))
+	world.name = "World"
+	add_child(world)
+	rules = MatchRules.new()
+	rules.name = "Rules"
+	rules.setup(world)
+	rules.configure(rules_cfg if mirror or server_cfg == null else server_cfg.rules)
+	world.add_child(rules)
+	hud.rules = rules
+	hud.message = ""
+	rules.event.connect(hud.feed)
+	rules.repaired.connect(func(ac): if ac == aircraft: hud.flash("Repaired, rearmed and refuelled"))
+	rules.match_over.connect(func(_r): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
+	world.get_node("Projectiles").hit.connect(func(target, attacker, _at): if attacker == aircraft and (target is Aircraft or target is GroundUnit): hud.show_hit())
+	_spawn_ground_units()
+	if mirror:
 		_setup_mirror()
-		hud.message = "Connecting to %s:%d ..." % [_opts.address, _opts.port]
-		net.connected.connect(func(): hud.message = "")
-		net.connection_failed.connect(func(): hud.message = "Connection failed")
-		net.disconnected.connect(func(): hud.message = "Disconnected from the server")
-		var err := net.join(_opts.address, _opts.port)
-		if err != OK:
-			hud.message = "Could not connect (%s)" % error_string(err)
 		return
 	_spawn_teams()
 	net.start_recording()
-	rules.match_over.connect(func(_r): print("replay saved: ", net.save_replay()))
-	if _opts.net in ["host", "dedicated"]:
-		var err := net.host(_opts.port)
-		hud.flash("Hosting on port %d" % _opts.port if err == OK else "Could not host: %s" % error_string(err))
+	rules.match_over.connect(_on_match_over)
+	if net.is_server:
+		net.server_match_started()
+
+## Removes the current match's world, aircraft and bots.
+func _clear_match() -> void:
+	if world == null:
+		return
+	net.recording = false
+	aircraft = null
+	hud.aircraft = null
+	hud.rules = null
+	rig.target = null
+	controller.aircraft = null
+	bots.clear()
+	remove_child(world)
+	world.free()
+	world = null
+	rules = null
+
+func _on_match_over(_result: Dictionary) -> void:
+	print("replay saved: ", net.save_replay())
+	if net.is_server:
+		_next_match_in = server_cfg.results_time
+
+func _next_match() -> void:
+	match_index += 1
+	start_match(server_cfg.map_after(world.spec.id))
 
 func _spawn_teams() -> void:
 	var player_team := 0
-	var own_id: String = _opts.aircraft
+	var own_id: String = _opts.aircraft if Content.has_aircraft(_opts.aircraft) else Content.aircraft_ids()[0]
 	var enemy_id: String = _opts.enemy_aircraft
-	if enemy_id == "":
-		enemy_id = "bf109_f4" if own_id != "bf109_f4" else "spitfire_mk5"
-	var n: int = maxi(1, _opts.bots)
-	# Player + (n - 1) allied bots against n enemy bots.
+	if enemy_id == "" or not Content.has_aircraft(enemy_id):
+		enemy_id = "bf109_f4" if own_id != "bf109_f4" and Content.has_aircraft("bf109_f4") else Content.aircraft_ids()[-1]
+	var n: int = server_cfg.team_size
+	var networked: bool = _opts.net != "offline"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(world.spec.id) + match_index
+	# Offline: player + (n - 1) allied bots against n enemy bots. Server: bots fill both
+	# teams (the host flies on team 0); joining players take bots' places.
 	for team in [0, 1]:
+		var allowed := server_cfg.allowed_aircraft(team)
 		for k in n:
 			var is_player: bool = team == player_team and k == 0 and not _opts.spectate
 			var id := own_id if team == player_team else enemy_id
-			if team == player_team and k > 0 and k % 2 == 0:
+			if networked and not (is_player and own_id in allowed):
+				id = allowed[rng.randi() % allowed.size()]
+			elif team == player_team and k > 0 and k % 2 == 0:
 				# Some variety on the player's side: every other wingman flies another type.
 				var ids := Content.aircraft_ids()
 				var other: String = ids[(ids.find(own_id) + 2) % ids.size()]
@@ -153,10 +252,7 @@ func _spawn_teams() -> void:
 			ac.ground_height_func = world.ground_height
 			world.add_child(ac)
 			var af: Dictionary = world.airfield_for_team(team)
-			var enemy_af: Dictionary = world.airfield_for_team(1 - team)
-			var toward: Vector3 = (enemy_af.center - af.center)
-			toward.y = 0.0
-			toward = toward.normalized()
+			var toward := _toward_enemy(team)
 			if is_player and _opts.runway_start:
 				ac.start_on_ground(af.center - (af.heading as Vector3) * (af.length * 0.42), af.heading)
 			else:
@@ -164,19 +260,24 @@ func _spawn_teams() -> void:
 				var start: Vector3 = af.center + toward * world.spec.air_spawn_distance + side + Vector3(0, world.spec.air_spawn_altitude + k * 60.0, 0)
 				ac.start_in_air(start, toward, 120.0)
 			ac.reset_physics_interpolation()
-			var pname: String = "You" if is_player else ("%s (%s)" % [NAMES[(team * 6 + k) % NAMES.size()], ac.spec.display_name])
+			var pname: String = (_opts.player_name if networked else "You") if is_player else ("%s (%s)" % [NAMES[(team * 8 + k) % NAMES.size()], ac.spec.display_name])
 			rules.register_aircraft(ac, pname, is_player)
 			if is_player:
 				attach_player(ac)
 			else:
 				add_bot(ac)
-	if aircraft == null:
+	if aircraft == null and not bots.is_empty():
 		# Spectating: follow the first bot.
 		aircraft = bots[0].aircraft
 		hud.aircraft = aircraft
 		controller.attach(aircraft, rig)
 		controller.set_physics_process(false)
 		controller.set_process_unhandled_input(false)
+
+func _toward_enemy(team: int) -> Vector3:
+	var toward: Vector3 = world.airfield_for_team(1 - team).center - world.airfield_for_team(team).center
+	toward.y = 0.0
+	return toward.normalized()
 
 ## The server (or a replay) decides everything; this side only shows it.
 func _setup_mirror() -> void:
@@ -212,33 +313,55 @@ func add_bot(ac: Aircraft) -> BotController:
 	var bot := BotController.new()
 	bot.aircraft = ac
 	bot.world = world
-	bot.skill = clampf(_opts.skill + randf_range(-0.15, 0.15), 0.1, 1.0)
+	var skill: float = server_cfg.bot_skill if server_cfg else _opts.skill
+	bot.skill = clampf(skill + randf_range(-0.15, 0.15), 0.1, 1.0)
 	ac.add_child(bot)
 	bots.append(bot)
 	return bot
 
-## Server: an aircraft for a player who joined over the network, on the team with fewer
-## human players, in the air near that team's airfield.
-func spawn_network_player(peer_id: int, pname: String, spec_id: String) -> Aircraft:
-	var humans := [0, 0]
-	for a: Aircraft in rules.pilots:
-		if rules.pilots[a].is_player or String(a.name).begins_with("peer_"):
-			humans[a.team] += 1
-	var team := 0 if humans[0] <= humans[1] else 1
+## Server: an aircraft for a network player on `team`, in the air toward the enemy. A bot
+## of that team makes room if the team is full.
+func spawn_network_player(peer_id: int, pname: String, spec_id: String, team: int) -> Aircraft:
+	_make_room(team)
 	var ac := Aircraft.create(load_spec(spec_id), "chase")
 	ac.team = team
 	ac.name = "peer_%d" % peer_id
 	ac.ground_height_func = world.ground_height
 	world.add_child(ac)
 	var af: Dictionary = world.airfield_for_team(team)
-	var enemy_af: Dictionary = world.airfield_for_team(1 - team)
-	var toward: Vector3 = enemy_af.center - af.center
-	toward.y = 0.0
-	toward = toward.normalized()
+	var toward := _toward_enemy(team)
 	ac.start_in_air(af.center + toward * world.spec.air_spawn_distance + Vector3(0, world.spec.air_spawn_altitude, 0) + toward.cross(Vector3.UP) * randf_range(-800, 800), toward, 120.0)
 	ac.reset_physics_interpolation()
 	rules.register_aircraft(ac, pname)
 	return ac
+
+## Removes the team's bot that is farthest from any enemy, if the team has no free place.
+func _make_room(team: int) -> void:
+	var count := 0
+	for a: Aircraft in rules.pilots:
+		if a.team == team and rules.pilots[a].alive:
+			count += 1
+	if count < server_cfg.team_size:
+		return
+	var best: BotController = null
+	var best_d := -1.0
+	for b in bots:
+		if not is_instance_valid(b) or b.aircraft.team != team or not b.aircraft.can_fight() or String(b.aircraft.name).begins_with("peer_"):
+			continue
+		var d := INF
+		for a: Aircraft in rules.pilots:
+			if a.team != team and is_instance_valid(a):
+				d = minf(d, a.global_position.distance_to(b.aircraft.global_position))
+		if d > best_d:
+			best_d = d
+			best = b
+	if best == null:
+		return
+	var ac := best.aircraft
+	bots.erase(best)
+	rules.unregister_aircraft(ac)
+	net.aircraft_removed(ac)
+	ac.queue_free()
 
 ## Columns of trucks and tanks plus pillboxes on each side of the front (the map says how
 ## many groups and where), plus any units the map places by hand.
@@ -267,6 +390,17 @@ func _add_ground_unit(team: int, type: String, at: Vector3) -> void:
 	world.add_child(u)
 	rules.register_ground_unit(u)
 
+## Client: the server told us which aircraft we may fly; show the choice.
+func choose_aircraft(team: int, allowed: Array, delay: float, motd: String) -> void:
+	var d: float = _opts.spawn_delay if _opts.spawn_delay >= 0.0 else delay
+	spawn_screen.open(world.spec.display_name, team, allowed, _opts.aircraft, d, motd)
+
+func _leave() -> void:
+	net.close()
+	Content.restore_local()
+	if ResourceLoader.exists("res://scenes/menu.tscn"):
+		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not net.playback.is_empty():
 		if event.is_action_pressed("next_target"):
@@ -275,19 +409,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("replay_pause"):
 			net.playback_paused = not net.playback_paused
 		elif event.is_action_pressed("ui_cancel"):
-			get_tree().change_scene_to_file("res://scenes/menu.tscn")
+			_leave()
 		return
 	if event.is_action_pressed("save_replay") and net.recording:
 		var path := net.save_replay()
 		hud.flash("Replay saved" if path != "" else "Replay not saved")
 		print("replay saved: ", path)
-	if event.is_action_pressed("reset_flight") and rules.over:
+	var over: bool = rules == null or rules.over
+	if event.is_action_pressed("reset_flight") and over and _opts.net == "offline":
 		get_tree().reload_current_scene()
-	elif event.is_action_pressed("ui_cancel") and rules.over:
-		if ResourceLoader.exists("res://scenes/menu.tscn"):
-			get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	elif event.is_action_pressed("ui_cancel") and (over or _opts.net == "client"):
+		_leave()
 
 func _process(delta: float) -> void:
+	if _next_match_in > 0.0:
+		_next_match_in -= delta
+		if _next_match_in <= 0.0:
+			_next_match.call_deferred()
 	if not net.playback.is_empty():
 		if Input.is_action_pressed("throttle_up"):
 			net.playback_speed = minf(net.playback_speed + delta * 2.0, 8.0)

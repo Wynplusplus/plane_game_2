@@ -25,6 +25,7 @@ var _bind_buttons: Dictionary = {}
 var _settings: Node
 
 func _ready() -> void:
+	Content.restore_local()   # back from a server that had its own packs
 	_settings = get_node("/root/Settings")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -295,12 +296,22 @@ func _multiplayer_page() -> Control:
 	port.value = _settings.battle.get("port", NetSession.DEFAULT_PORT)
 	row.add_child(port)
 	col.add_child(row)
-	col.add_child(_label("Uses the aircraft and bot settings from the hangar.", 13))
+	col.add_child(_label("Server password (if it has one)", 15))
+	var pw := LineEdit.new()
+	pw.secret = true
+	pw.max_length = 64
+	col.add_child(pw)
+	var dl := CheckBox.new()
+	dl.text = "Download aircraft and maps the server uses"
+	dl.button_pressed = _settings.battle.get("allow_downloads", true)
+	col.add_child(dl)
+	col.add_child(_label("Hosting uses the map, aircraft and bot settings from the hangar.", 13))
 	var go := func(mode: String):
 		_settings.battle.player_name = name_edit.text.strip_edges() if name_edit.text.strip_edges() != "" else "Pilot"
 		_settings.battle.address = addr.text.strip_edges()
 		_settings.battle.port = int(port.value)
-		_start_battle(mode)
+		_settings.battle.allow_downloads = dl.button_pressed
+		_start_battle(mode, pw.text)
 	col.add_child(_button("Host battle", func(): go.call("host")))
 	col.add_child(_button("Join battle", func(): go.call("client")))
 	col.add_child(_button("Back", func(): _show("main")))
@@ -356,11 +367,12 @@ func _select(id: String) -> void:
 		s.display_name, roundi(s.ref_top_speed_kmh), roundi(s.ref_top_speed_alt_m), s.ref_climb_ms,
 		roundi(s.mass), s.wingspan, roundi(mil_hp), gun_text, s.g_limit] + from
 
-func _start_battle(mode := "offline") -> void:
+func _start_battle(mode := "offline", password := "") -> void:
 	_settings.save_settings()
 	var battle := load("res://scenes/battle.gd")
 	battle.config = _settings.battle.duplicate()
 	battle.config.net = mode
+	battle.config.password = password
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")
 
 func _free_flight() -> void:
