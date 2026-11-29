@@ -46,7 +46,11 @@ func _physics_process(_delta: float) -> void:
 
 ## Writes the buffer; returns the file path (empty on failure).
 func save() -> String:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://recordings"))
+	var dir := ProjectSettings.globalize_path("res://recordings")
+	DirAccess.make_dir_recursive_absolute(dir)
+	# Keep Godot from importing the CSVs as translation tables.
+	if not FileAccess.file_exists(dir.path_join(".gdignore")):
+		FileAccess.open(dir.path_join(".gdignore"), FileAccess.WRITE).close()
 	var path := "res://recordings/flight_%s.csv" % Time.get_datetime_string_from_system().replace(":", "-")
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
