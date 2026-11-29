@@ -32,7 +32,7 @@ modules:
       - type: file
         url: https://github.com/Wynplusplus/plane_game_2/releases/download/v0.9.1/plane_game_2-0.9.1.pck
         dest-filename: plane_game_2.pck
-        sha256: REPLACE_WITH_THE_SHA256_FROM_THE_RELEASE
+        sha256: 67fbd2405e9a81708954f079dd786b3ad9a0aaefc7a7330f2b515ac80532b82f
       - type: file
         path: io.github.Wynplusplus.plane_game_2.desktop
       - type: file
