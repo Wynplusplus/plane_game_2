@@ -57,9 +57,24 @@ func _on_hit(_body: Node) -> void:
 		controller.throttle = 0.0
 
 ## --demo (after --): swings the aim around for screenshots and smoke tests.
+## --log-aim: prints nose-vs-aim error (angle and screen pixels) once per second.
 func _process(delta: float) -> void:
-	if "--demo" in OS.get_cmdline_user_args() and Engine.get_frames_drawn() > 60:
+	var args := OS.get_cmdline_user_args()
+	if "--demo" in args and Engine.get_frames_drawn() > 60:
 		rig.apply_mouse(Vector2(120.0 * delta, -10.0 * delta))
+	for arg in args:
+		if arg.begins_with("--aim-pitch=") and Engine.get_frames_drawn() == 60:
+			var pitch := deg_to_rad(float(arg.trim_prefix("--aim-pitch=")))
+			rig.reset_to(Vector3(0, sin(pitch), -cos(pitch)))
+	if "--log-aim" in args and Engine.get_frames_drawn() % 60 == 0 and is_instance_valid(aircraft):
+		var t := aircraft.get_global_transform_interpolated()
+		var nose := -t.basis.z
+		var aim := rig.aim_direction()
+		var cam := rig.camera
+		var p_nose := cam.unproject_position(t.origin + nose * Hud.FAR)
+		var p_aim := cam.unproject_position(t.origin + aim * Hud.FAR)
+		var up_err := rad_to_deg(asin(clampf(nose.dot(aim.cross(Vector3.UP).cross(aim).normalized() * -1.0), -1.0, 1.0)))
+		print("t %.1f nose-aim %.2f deg (vertical %+.2f) px %s ias %d alt %d thr %.2f aoa %.1f" % [Time.get_ticks_msec() / 1000.0, rad_to_deg(nose.angle_to(aim)), up_err, p_nose - p_aim, roundi(aircraft.ias() * 3.6), roundi(aircraft.altitude), aircraft.pilot.throttle, rad_to_deg(aircraft.angle_of_attack)])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reset_flight"):

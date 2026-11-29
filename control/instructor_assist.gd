@@ -40,6 +40,8 @@ var ground_height: float = 0.0
 var avoiding_ground: float = 0.0
 var override_weight: Vector3 = Vector3.ZERO
 var aim_rate: Vector3 = Vector3.ZERO
+## Integral (trim) part of the rate loop, in control-surface units.
+var rate_trim: Vector3 = Vector3.ZERO
 var _last_target: Vector3 = Vector3.ZERO
 var _aim_rate_slow: Vector3 = Vector3.ZERO
 
@@ -55,17 +57,17 @@ func _init() -> void:
 	# Outer loop: angle error (rad) -> rate demand (fraction of max_angular_rates).
 	# Roll error is an angle here, not the addon's lateral acceleration.
 	direction_roll_pid = aero_PID.new(2.0, 0.0, 0.35)
-	direction_pitch_pid = aero_PID.new(2.3, 0.3, 0.05, true, -0.3, 0.3)
+	direction_pitch_pid = aero_PID.new(4.5, 0.0, 0.05)
 	direction_yaw_pid = aero_PID.new(12.0, 0.0, 0.0)
-	# Inner loop: body-rate error (rad/s) -> control surface command. The addon's defaults
-	# are mostly integral, which makes the nose slow to settle.
-	pitch_assist_pid = aero_PID.new(PITCH_RATE_GAINS.x, PITCH_RATE_GAINS.y, PITCH_RATE_GAINS.z, true, -0.25, 0.25)
-	yaw_assist_pid = aero_PID.new(YAW_RATE_GAINS.x, YAW_RATE_GAINS.y, YAW_RATE_GAINS.z, true, -0.2, 0.2)
-	roll_assist_pid = aero_PID.new(ROLL_RATE_GAINS.x, ROLL_RATE_GAINS.y, ROLL_RATE_GAINS.z, true, -0.2, 0.2)
+	# Inner loop: body-rate error (rad/s) -> control surface command, see flight_assist().
 
-const PITCH_RATE_GAINS := Vector3(2.0, 4.0, 0.0)
-const YAW_RATE_GAINS := Vector3(3.0, 1.0, 0.0)
-const ROLL_RATE_GAINS := Vector3(0.3, 0.3, 0.0)
+## Inner rate loop (see flight_assist): proportional gains per axis (pitch, yaw, roll),
+## trim integration rates, the rate-error window (rad/s) inside which trim integrates,
+## and the trim authority.
+const RATE_P := Vector3(1.4, 3.0, 0.3)
+const RATE_I := Vector3(15.0, 2.0, 0.3)
+const TRIM_WINDOW := Vector3(0.25, 0.2, 0.3)
+const TRIM_LIMIT := 0.6
 
 ## Body-frame rotation rate of the aim direction itself, low-pass filtered.
 func _update_aim_rate(target_world: Vector3, delta: float) -> void:
@@ -115,7 +117,8 @@ func _autopilot(delta: float) -> Vector3:
 	# Small aim offsets straight below: don't roll inverted for them, just push.
 	if wanted.y < 0.0 and off_angle < deg_to_rad(20.0):
 		roll_error = atan2(-wanted.x, -wanted.y)
-	direction_pitch_pid.update(delta, pitch_error)
+	# The airframe answers more slowly at low speed: soften the pitch loop there.
+	direction_pitch_pid.update(delta, pitch_error * clampf(air_speed / tuned_airspeed, 0.6, 1.0))
 	direction_yaw_pid.update(delta, yaw_error)
 	direction_roll_pid.update(delta, roll_error)
 	var ff := Vector3(aim_rate.x / max_angular_rates.x, aim_rate.y / max_angular_rates.y, 0.0) * aim_rate_feed_forward
@@ -154,13 +157,19 @@ func flight_assist(delta: float) -> void:
 		var neg_rate := maxf(0.0, (negative_g_limit - zero_effort_g) * 9.81 / air_speed)
 		demand.x = clampf(demand.x, -neg_rate, pos_rate)
 	angular_rate_error = demand - local_angular_velocity
-	control_command = Vector3(
-		pitch_assist_pid.update(delta, angular_rate_error.x),
-		yaw_assist_pid.update(delta, angular_rate_error.y),
-		roll_assist_pid.update(delta, angular_rate_error.z))
+	# Proportional part scaled with dynamic pressure; the trim (integral) part is in surface
+	# units and only integrates near the demanded rate and when not saturated, so it can
+	# hold large trim offsets (high speed) without winding up during manoeuvres.
+	var adjust := 1.0
 	if enable_control_adjustment:
-		control_command *= FlightAssist.get_control_adjustment_factor(air_speed, air_density, tuned_airspeed, tuned_density, min_accounted_airspeed, min_accounted_air_density)
-	control_command = control_command.clamp(-Vector3.ONE, Vector3.ONE)
+		adjust = FlightAssist.get_control_adjustment_factor(air_speed, air_density, tuned_airspeed, tuned_density, min_accounted_airspeed, min_accounted_air_density)
+	var proportional := Vector3(RATE_P.x * angular_rate_error.x, RATE_P.y * angular_rate_error.y, RATE_P.z * angular_rate_error.z) * adjust
+	control_command = (proportional + rate_trim).clamp(-Vector3.ONE, Vector3.ONE)
+	for axis in 3:
+		var near := absf(angular_rate_error[axis]) < TRIM_WINDOW[axis]
+		var saturated := absf(control_command[axis]) > 0.98
+		if near and not saturated:
+			rate_trim[axis] = clampf(rate_trim[axis] + RATE_I[axis] * angular_rate_error[axis] * delta, -TRIM_LIMIT, TRIM_LIMIT)
 	var alpha_deg := rad_to_deg(angle_of_attack)
 	if control_command.x > 0.0 and alpha_deg > alpha_limit_deg:
 		control_command.x *= clampf(1.0 - (alpha_deg - alpha_limit_deg) / alpha_limit_band_deg, 0.0, 1.0)

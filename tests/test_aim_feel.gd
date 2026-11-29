@@ -25,3 +25,33 @@ func test_fast_sweep_is_smooth() -> void:
 	var r: String = await sweep(Spit.make(), 10.0, 0.05)
 	note(r)
 	check(_metric(r, "bank wobble rms ") < 1.5 and _metric(r, "nose err rms ") < 0.6, "10 deg/s sweep: " + r)
+
+func test_no_offset_in_climb_or_dive() -> void:
+	# User feedback: the nose settled above the aim circle (in dives). After a 15 deg aim
+	# change the nose must sit on the aim, with no slowly fading offset.
+	for pitch_deg: float in [15.0, -15.0]:
+		for speed: float in [90.0, 150.0]:
+			var ac := spawn(Spit.make(), 2000.0, speed)
+			var aim := Vector3(0, sin(deg_to_rad(pitch_deg)), -cos(deg_to_rad(pitch_deg)))
+			ac.pilot.aim_dir = aim
+			await run(3.0)
+			var err := rad_to_deg((-ac.global_basis.z).angle_to(aim))
+			note("aim %+.0f deg at %.0f km/h: nose %.2f deg off after 3 s" % [pitch_deg, speed * 3.6, err])
+			check(err < 0.2, "offset %.2f deg (aim %+.0f, %.0f km/h)" % [err, pitch_deg, speed * 3.6])
+			cleanup()
+
+func test_big_steps_do_not_porpoise() -> void:
+	# A 15 deg pull must not oscillate (elevator banging between the stops).
+	for speed: float in [70.0, 103.0, 160.0]:
+		var ac := spawn(Spit.make(), 2000.0, speed)
+		await run(1.0)
+		var aim := Vector3(0, sin(deg_to_rad(15.0)), -cos(deg_to_rad(15.0)))
+		ac.pilot.aim_dir = aim
+		var overshoot := 0.0
+		for i in 4 * TICKS_PER_SECOND:
+			await tree.physics_frame
+			var local := aim * ac.global_basis
+			overshoot = maxf(overshoot, -rad_to_deg(atan2(local.y, -local.z)))
+		note("15 deg pull at %.0f km/h: overshoot %.2f deg" % [speed * 3.6, overshoot])
+		check(overshoot < 0.5, "15 deg pull at %.0f km/h overshoots %.2f deg" % [speed * 3.6, overshoot])
+		cleanup()

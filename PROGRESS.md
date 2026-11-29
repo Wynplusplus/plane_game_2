@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-29 · Mouse aim: nose no longer settles above/below the aim (user feedback)
+- Logged in game (`--log-aim`, `--aim-pitch=`): level flight was exact, but climbs/dives
+  left a slowly fading offset (dive: nose above the aim, ~1 deg).
+- Causes: windup of the outer pitch integral during the pull, and a clamped inner
+  integral that could not hold the larger trim needed at high speed. Removing the outer
+  integral exposed a porpoising inner loop (15 deg pull overshot 10 deg, 5 s of
+  oscillation).
+- Rate loop rewritten: proportional part scaled with dynamic pressure, trim (integral) in
+  surface units with conditional integration (only near the demanded rate and when not
+  saturated) and 60 % authority; outer pitch loop P-only, softened at low speed.
+- Result: climbs/dives settle on the aim within 0.05 deg; 15 deg pulls overshoot
+  0.1-0.16 deg with no oscillation at 250-580 km/h; tracking error 0.10 deg at 10 deg/s.
+
 ## 2026-11-29 · Mouse aim: yaw for small corrections (user feedback: rocks back and forth, jittery)
 - Measured with mouse-like input (`tests/diag_jitter.gd`: aim stepped at 60 fps, hand
   tremor, small flicks): holding still rocked the wings +-7 deg; 1-3 deg flicks banked
