@@ -90,6 +90,13 @@ tools/test.sh [filter]                           # headless tests (GODOT=<binary
 Conventions for contributors: [CONTRIBUTING.md](CONTRIBUTING.md). Releases:
 [docs/releasing.md](docs/releasing.md).
 
+## AI disclosure
+
+Plane Game 2 was built with the help of an AI coding assistant (Anthropic's Claude via
+Claude Code), directed and playtested by the repository owner. Most of the code,
+documentation and game data was AI-generated. See [AI_DISCLOSURE.md](AI_DISCLOSURE.md) for
+what that covers and how it was checked.
+
 ## License
 
 MIT (see `LICENSE`). Third-party components: `THIRD_PARTY.md`. Plane Game 2 is an original

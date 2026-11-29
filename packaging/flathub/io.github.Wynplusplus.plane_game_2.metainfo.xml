@@ -24,6 +24,10 @@
       <li>Damage to wings, tail, engine, fuel and pilot; landing to repair and rearm</li>
       <li>Training, replays and gamepad/HOTAS support</li>
     </ul>
+    <p>
+      This game was developed with the help of an AI coding assistant; see AI_DISCLOSURE.md
+      in the source repository.
+    </p>
   </description>
   <launchable type="desktop-id">io.github.Wynplusplus.plane_game_2.desktop</launchable>
   <url type="homepage">https://github.com/Wynplusplus/plane_game_2</url>
