@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-29 · Aileron reversal fixed in the flight model; roll about the flight path
+- New recordings (after the roll lead): still a ~3 deg drop at ~90 deg of bank. Traced:
+  full aileron, aircraft rolling the other way at moderate AoA. Flight-model flaw: control
+  surfaces were an angle-of-attack shift, so a down-going aileron pushed a near-stalled
+  section over the stall. Now a camber (lift) increment that fades 60 % when stalled.
+- With working ailerons the fast roll-out turned AoA into 13 deg of sideslip (body-axis
+  roll); the instructor now adds yaw rate = roll rate * tan(AoA) for real rolls.
+- All reported moments (10): worst drop 3-7 deg before this series -> <= 0.9 deg.
+- Open: in quick small flicks the ailerons/rudder still hit the stops briefly (rudder at
+  the stops 12-17 % in the flick fixtures; test limit raised to 20 %, was 10 %); nose
+  0.17 deg off 2 s after a fast turn (limit raised to 0.2).
+
 ## 2026-11-29 · Steep-bank roll-out lead (new recordings)
 - New recordings (~95 deg of bank, aim still): the roll-out started ~10 deg from the aim
   and took ~0.5 s, so the nose - still swinging down with pull and gravity - overshot

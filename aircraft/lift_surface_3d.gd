@@ -43,6 +43,8 @@ var stalled: float = 0.0
 var _commands: Dictionary = {}
 
 const STALL_BLEND := deg_to_rad(8.0)
+## Share of a control surface's lift increment lost when its section is fully stalled.
+const CONTROL_STALL_LOSS := 0.6
 
 func configure(chord: float, span: float) -> void:
 	wing_config = AeroSurfaceConfig.new(chord, span)
@@ -87,8 +89,14 @@ func _calculate_forces(substep_delta: float = 0.0) -> PackedVector3Array:
 	if flap_cl > 0.0:
 		flaps = clampf(get_control_command("flaps"), 0.0, 1.0)
 
-	var alpha := angle_of_attack * alpha_scale + control_alpha
-	cl = (lift_coefficient(alpha) + flap_cl * flaps * (1.0 - stalled)) * lift_scale
+	# A control surface works like a plain flap: it changes the section's camber, adding lift
+	# on top of the clean lift curve (and raising its maximum), fading as the section stalls.
+	# Treating it as extra angle of attack instead pushed a near-stalled section over the
+	# stall, so a down-going aileron lost lift and the roll reversed at moderate AoA.
+	var alpha := angle_of_attack * alpha_scale
+	var clean := lift_coefficient(alpha)
+	var control_cl := cl_alpha * control_alpha * (1.0 - CONTROL_STALL_LOSS * stalled)
+	cl = (clean + control_cl + flap_cl * flaps * (1.0 - stalled)) * lift_scale
 	var induced := cl * cl / (PI * oswald * system_aspect_ratio)
 	var separated := 1.2 * pow(sin(alpha), 2) * stalled
 	var compressibility := 5.0 * pow(maxf(0.0, mach - mach_crit), 2)

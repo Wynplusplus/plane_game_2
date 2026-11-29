@@ -115,5 +115,6 @@ func _run() -> void:
 			if "--debug" in args:
 				var d: Dictionary = ac.instructor().debug
 				var fa := ac.instructor()
+				print("        slip %+.1f aoa %+.1f fin_cl %+.2f fin_stall %.2f" % [rad_to_deg(ac.sideslip_angle), rad_to_deg(ac.angle_of_attack), ac.surfaces["vtail"].cl, ac.surfaces["vtail"].stalled])
 				print("        off %.1f pitchErr %+.1f yawErr %+.1f | roll: err %+.0f (bank %+.0f level %+.0f) w %.2f sust %.2f slip %.2f | demand %s rates %s" % [d.get("off", 0), d.get("pitch_err", 0), d.get("yaw_err", 0), d.get("roll_err", 0), d.get("bank_err", 0), d.get("level_err", 0), d.get("bank_w", 0), d.get("sustained", 0), d.get("slip_w", 0), fa.control_input * fa.max_angular_rates, ac.local_angular_velocity])
 	quit()

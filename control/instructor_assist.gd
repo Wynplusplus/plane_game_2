@@ -276,6 +276,11 @@ func flight_assist(delta: float) -> void:
 	# feed-forward already carries the turn's yaw rate and adding this double-counts it.
 	var steep_bank := smoothstep(deg_to_rad(35.0), deg_to_rad(65.0), absf(atan2(-up_body.x, up_body.y)))
 	demand.y += 9.81 * up_body.x / maxf(air_speed, 30.0) * steep_bank * (1.0 - _sustained)
+	# Roll about the flight path, not the fuselage: at angle of attack a body-axis roll turns
+	# AoA into sideslip (recorded: 13 deg of slip after a fast roll-out, held on full
+	# rudder). The matching yaw rate is roll rate * tan(AoA).
+	# Only for real rolls: small aileron kicks during fine aim don't build slip worth chasing.
+	demand.y += demand.z * tan(clampf(angle_of_attack, -0.4, 0.4)) * smoothstep(0.5, 1.5, absf(demand.z))
 	angular_rate_error = demand - local_angular_velocity
 	# Proportional part scaled with dynamic pressure; the trim (integral) part is in surface
 	# units and only integrates near the demanded rate and when not saturated, so it can
