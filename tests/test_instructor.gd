@@ -29,8 +29,11 @@ func test_turn_reversal_180() -> void:
 	ac.pilot.aim_dir = Vector3.BACK
 	await run(25.0)
 	var err := absf(absf(heading_deg(ac.linear_velocity)) - 180.0)
-	note("180: heading err %.1f, alt %.0f, ias %.0f km/h" % [err, ac.altitude, ac.ias() * 3.6])
-	check(err < 5.0, "180 deg reversal ended %.1f deg off" % err)
+	var slip := rad_to_deg(ac.sideslip_angle)
+	note("180: heading err %.1f, slip %.1f, alt %.0f, ias %.0f km/h" % [err, slip, ac.altitude, ac.ias() * 3.6])
+	check(err < 3.0, "180 deg reversal ended %.1f deg off" % err)
+	# Nose on the aim is not enough: the flight path must come round too (no held skid).
+	check(absf(slip) < 2.0, "still skidding %.1f deg after the reversal" % slip)
 
 func test_manual_roll_override_and_release() -> void:
 	var ac := spawn(Spit.make(), 1500.0, 120.0)

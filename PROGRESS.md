@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-29 · Mouse aim: nose sometimes settled right of the aim (user feedback)
+- Reproduced: after a sideways sweep stops the nose stayed 0.3-0.7 deg past the aim in the
+  turn direction for ~5 s (right after right turns). Causes: the bank from the aim's turn
+  rate was released as slowly as it built up; rudder trim built in the turn kept pushing;
+  proportional yaw left a droop.
+- Fixes: asymmetric filter (bank builds slowly, releases in 0.1 s); rudder trim bleeds off
+  when the aim is settled; small yaw-angle integral that only runs when settled; a gentle
+  capped bank (~6 deg) that brings the flight path round when a sideslip persists (after
+  a reversal the nose was on the aim but the aircraft skidded 6 deg on half rudder).
+- Result: nose within 0.01-0.08 deg of the aim 2 s after a turn stops, both directions;
+  flicks and tremor still don't rock the wings. Tests in `test_aim_feel.gd`.
+
 ## 2026-11-29 · Mouse aim: nose no longer settles above/below the aim (user feedback)
 - Logged in game (`--log-aim`, `--aim-pitch=`): level flight was exact, but climbs/dives
   left a slowly fading offset (dive: nose above the aim, ~1 deg).

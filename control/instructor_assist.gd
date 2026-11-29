@@ -30,9 +30,12 @@ extends FlightAssist
 ## which the aim's motion is followed with yaw only.
 @export var bank_filter_time: float = 0.5
 @export var bank_rate_zone_dps: float = 1.5
+## How quickly (s) that turn-rate bank is released once the aim slows or stops.
+@export var bank_release_time: float = 0.1
 
 ## Set every tick by the aircraft.
 var instructor_enabled: bool = false
+var sideslip: float = 0.0
 var aim_direction: Vector3 = Vector3.FORWARD
 var ground_height: float = 0.0
 
@@ -44,6 +47,8 @@ var aim_rate: Vector3 = Vector3.ZERO
 var rate_trim: Vector3 = Vector3.ZERO
 var _last_target: Vector3 = Vector3.ZERO
 var _aim_rate_slow: Vector3 = Vector3.ZERO
+var _yaw_integral: float = 0.0
+var _slip_slow: float = 0.0
 
 func update(delta: float) -> void:
 	enable_flight_assist = instructor_enabled
@@ -68,6 +73,10 @@ const RATE_P := Vector3(1.4, 3.0, 0.3)
 const RATE_I := Vector3(15.0, 2.0, 0.3)
 const TRIM_WINDOW := Vector3(0.25, 0.2, 0.3)
 const TRIM_LIMIT := 0.6
+const RUDDER_TRIM_BLEED := 0.3
+const YAW_ANGLE_I := 15.0
+## Max sideways acceleration (m/s^2, ~6 deg of bank) used to bring the flight path round.
+const PATH_BANK_ACCEL := 1.0
 
 ## Body-frame rotation rate of the aim direction itself, low-pass filtered.
 func _update_aim_rate(target_world: Vector3, delta: float) -> void:
@@ -107,10 +116,23 @@ func _autopilot(delta: float) -> Vector3:
 	swing.x *= smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle)
 	# Slowly filtered and with a dead zone, so it only answers sustained aim movement:
 	# flicks and hand tremor stay with yaw/pitch.
-	_aim_rate_slow = _aim_rate_slow.lerp(aim_rate, minf(1.0, delta / bank_filter_time))
+	# Asymmetric: slow to build up (rejects tremor and single flicks), quick to drop when
+	# the aim stops, so the aircraft does not keep turning past it.
+	var rising := aim_rate.length() > _aim_rate_slow.length()
+	var tau := bank_filter_time if rising else bank_release_time
+	_aim_rate_slow = _aim_rate_slow.lerp(aim_rate, minf(1.0, delta / tau))
 	var sustained := smoothstep(deg_to_rad(bank_rate_zone_dps), deg_to_rad(bank_rate_zone_dps * 3.0), _aim_rate_slow.length())
 	var turn_accel := _aim_rate_slow.cross(linear_velocity * basis) * aim_rate_feed_forward * sustained
-	var wanted := swing + Vector3.UP * 9.81 * basis + turn_accel
+	# When the nose is on the aim but the flight path is not (a large sideslip held on the
+	# rudder, e.g. after a reversal), bank toward the aim relative to the flight path so the
+	# path comes round and the rudder can centre. Sideslip is a smooth physical state, so
+	# this does not react to mouse jitter.
+	# Gentle: filtered slip, a threshold above what flicks produce, and a capped bank.
+	var path_dir := linear_velocity.normalized() * basis
+	_slip_slow = lerpf(_slip_slow, sideslip, minf(1.0, delta / 0.8))
+	var slip_weight := smoothstep(deg_to_rad(1.0), deg_to_rad(4.0), absf(_slip_slow))
+	var path_turn := Vector3(clampf((target - path_dir).x * speed * 1.5, -PATH_BANK_ACCEL, PATH_BANK_ACCEL) * slip_weight, 0.0, 0.0)
+	var wanted := swing + Vector3.UP * 9.81 * basis + turn_accel + path_turn
 	var roll_error := 0.0
 	if Vector2(wanted.x, wanted.y).length() > 0.5:
 		roll_error = atan2(-wanted.x, wanted.y)
@@ -120,9 +142,17 @@ func _autopilot(delta: float) -> Vector3:
 	# The airframe answers more slowly at low speed: soften the pitch loop there.
 	direction_pitch_pid.update(delta, pitch_error * clampf(air_speed / tuned_airspeed, 0.6, 1.0))
 	direction_yaw_pid.update(delta, yaw_error)
+	# Small integral on the yaw angle so the nose ends exactly on the aim (proportional yaw
+	# alone leaves a droop against the airframe's weathervane stability). Only integrates
+	# while the aim is settled and the error small, so turns and flicks cannot wind it up.
+	if _aim_rate_slow.length() < deg_to_rad(bank_rate_zone_dps) and absf(yaw_error) < deg_to_rad(1.5):
+		_yaw_integral = clampf(_yaw_integral + yaw_error * delta, -0.02, 0.02)
+	else:
+		_yaw_integral *= exp(-delta / 0.3)
 	direction_roll_pid.update(delta, roll_error)
 	var ff := Vector3(aim_rate.x / max_angular_rates.x, aim_rate.y / max_angular_rates.y, 0.0) * aim_rate_feed_forward
-	return (Vector3(direction_pitch_pid.output, direction_yaw_pid.output, direction_roll_pid.output) + ff).clamp(-Vector3.ONE, Vector3.ONE)
+	var yaw_i := Vector3(0.0, YAW_ANGLE_I * _yaw_integral, 0.0)
+	return (Vector3(direction_pitch_pid.output, direction_yaw_pid.output, direction_roll_pid.output) + ff + yaw_i).clamp(-Vector3.ONE, Vector3.ONE)
 
 func target_direction(delta: float) -> void:
 	if not enable_target_direction:
@@ -165,6 +195,10 @@ func flight_assist(delta: float) -> void:
 		adjust = FlightAssist.get_control_adjustment_factor(air_speed, air_density, tuned_airspeed, tuned_density, min_accounted_airspeed, min_accounted_air_density)
 	var proportional := Vector3(RATE_P.x * angular_rate_error.x, RATE_P.y * angular_rate_error.y, RATE_P.z * angular_rate_error.z) * adjust
 	control_command = (proportional + rate_trim).clamp(-Vector3.ONE, Vector3.ONE)
+	# Rudder trim built up in a turn is not needed once the aim stops moving (straight flight
+	# needs none); bleed it off so it does not hold the nose past the aim afterwards.
+	if _aim_rate_slow.length() < deg_to_rad(bank_rate_zone_dps):
+		rate_trim.y *= exp(-delta / RUDDER_TRIM_BLEED)
 	for axis in 3:
 		var near := absf(angular_rate_error[axis]) < TRIM_WINDOW[axis]
 		var saturated := absf(control_command[axis]) > 0.98

@@ -55,3 +55,21 @@ func test_big_steps_do_not_porpoise() -> void:
 		note("15 deg pull at %.0f km/h: overshoot %.2f deg" % [speed * 3.6, overshoot])
 		check(overshoot < 0.5, "15 deg pull at %.0f km/h overshoots %.2f deg" % [speed * 3.6, overshoot])
 		cleanup()
+
+func test_nose_lands_on_aim_after_turn() -> void:
+	# User feedback: the nose sometimes settled just right of the aim. That was the end of a
+	# right turn: bank and rudder trim held it past the aim for seconds.
+	for rate_dps: float in [10.0, -10.0, 25.0, -25.0]:
+		var ac := spawn(Spit.make(), 1500.0, 110.0)
+		await run(1.0)
+		var aim := Vector3.FORWARD
+		for i in 2 * TICKS_PER_SECOND:
+			if i % 2 == 0:
+				aim = Basis(Vector3.UP, deg_to_rad(-rate_dps) * 2.0 / TICKS_PER_SECOND) * aim
+				ac.pilot.aim_dir = aim
+			await tree.physics_frame
+		await run(2.0)
+		var err := rad_to_deg((-ac.global_basis.z).angle_to(aim))
+		note("turn at %+.0f deg/s, stop: nose %.2f deg off 2 s later" % [rate_dps, err])
+		check(err < 0.1, "nose %.2f deg off the aim 2 s after a %+.0f deg/s turn" % [err, rate_dps])
+		cleanup()
