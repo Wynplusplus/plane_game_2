@@ -19,7 +19,26 @@ Without `--config`, the server uses the command-line options instead (`--dedicat
 Players join through **Multiplayer → Join battle** (address and port), or with
 `-- --join=<address>:<port> --name=<pilot> [--password=<pw>]`.
 
-Open the UDP port (24680 by default) in your firewall/router.
+Open the UDP ports in your firewall/router: the game port (24680 by default) and the
+**status port** (game port + 1), which answers server-browser queries (name, map,
+players, ping). Players on your LAN find the server automatically.
+
+## Console
+
+A dedicated server started from a terminal reads commands on standard input:
+`status`, `kick <name|id>`, `ban <name|id>` (by address, saved to `ban_file`),
+`unban <address>`, `say <text>`, `next` (end the match now), `map <id>` (end it and play
+that map next), `help`, `quit`. The host of a listen server can type the same commands in
+chat with a leading `/` (for example `/kick Joe`). Use `--no-console` when running without
+a terminal.
+
+## Server list (master server)
+
+`master/master_server.py` is the small service behind the in-game internet list (Python 3
+standard library only): `python3 master/master_server.py --port 8080`. Servers with
+`public=true` and `master_url` set announce themselves every 30 s. The master then queries
+their status port and lists them only if they answer. Entries expire after 90 s. Players
+enter the master URL in the multiplayer menu. Tests: `cd master && python3 -m unittest`.
 
 ## Custom content
 

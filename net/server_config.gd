@@ -9,6 +9,9 @@ var port := 24680
 var max_players := 16
 var password := ""
 var motd := ""
+## List the server on a master server (the in-game browser's internet list).
+var public := false
+var master_url := ""
 ## Banned addresses, one per line (the console's "ban" adds to it).
 var ban_file := "user://bans.txt"
 ## Content packs offered to clients (ids); empty = every loaded pack.
@@ -43,6 +46,8 @@ static func load_file(path: String) -> ServerConfig:
 	c.password = c._text(f, "server", "password", "", 64)
 	c.motd = c._text(f, "server", "motd", "", 400)
 	c.ban_file = c._text(f, "server", "ban_file", c.ban_file, 400)
+	c.public = f.get_value("server", "public", false) == true
+	c.master_url = c._text(f, "server", "master_url", "", 400)
 	c.packs = c._ids(f, "content", "packs")
 	c.content_dir = c._text(f, "content", "dir", "", 400)
 	var maps := c._ids(f, "match", "maps")

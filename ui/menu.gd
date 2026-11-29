@@ -47,8 +47,11 @@ func _ready() -> void:
 	for p in _pages.values():
 		add_child(p)
 	_show("main")
-	if "--menu-shot" in OS.get_cmdline_user_args():
-		_show("hangar")
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--menu-shot":
+			_show("hangar")
+		elif arg.begins_with("--menu-shot="):
+			_show(arg.trim_prefix("--menu-shot="))
 
 func _process(delta: float) -> void:
 	if _preview_model:
@@ -276,26 +279,48 @@ func _bindings_page() -> Control:
 	_refresh_bindings()
 	return p
 
+var _browser: ServerBrowser
+var _server_list: ItemList
+var _servers: Array = []
+var _browser_status: Label
+
 func _multiplayer_page() -> Control:
-	var p := _panel(Rect2(340, 150, 520, 420))
+	var p := _panel(Rect2(300, 130, 940, 560))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 24)
+	# Server list.
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	left.add_child(_label("Servers", 18))
+	_server_list = ItemList.new()
+	_server_list.custom_minimum_size = Vector2(520, 380)
+	left.add_child(_server_list)
+	_browser_status = _label("", 13)
+	left.add_child(_browser_status)
+	var lrow := HBoxContainer.new()
+	lrow.add_child(_button("Refresh", _refresh_servers))
+	lrow.add_child(_button("Add address to favourites", func(): _add_favourite()))
+	left.add_child(lrow)
+	cols.add_child(left)
+	# Join / host.
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 8)
 	col.add_child(_label("Pilot name", 15))
 	var name_edit := LineEdit.new()
 	name_edit.text = _settings.battle.get("player_name", "Pilot")
 	name_edit.max_length = 24
 	col.add_child(name_edit)
-	col.add_child(_label("Server address (join) / port", 15))
+	col.add_child(_label("Server address / port", 15))
 	var row := HBoxContainer.new()
-	var addr := LineEdit.new()
-	addr.text = _settings.battle.get("address", "127.0.0.1")
-	addr.custom_minimum_size = Vector2(300, 0)
-	row.add_child(addr)
-	var port := SpinBox.new()
-	port.min_value = 1024
-	port.max_value = 65535
-	port.value = _settings.battle.get("port", NetSession.DEFAULT_PORT)
-	row.add_child(port)
+	_addr_edit = LineEdit.new()
+	_addr_edit.text = _settings.battle.get("address", "127.0.0.1")
+	_addr_edit.custom_minimum_size = Vector2(220, 0)
+	row.add_child(_addr_edit)
+	_port_spin = SpinBox.new()
+	_port_spin.min_value = 1024
+	_port_spin.max_value = 65535
+	_port_spin.value = _settings.battle.get("port", NetSession.DEFAULT_PORT)
+	row.add_child(_port_spin)
 	col.add_child(row)
 	col.add_child(_label("Server password (if it has one)", 15))
 	var pw := LineEdit.new()
@@ -306,18 +331,67 @@ func _multiplayer_page() -> Control:
 	dl.text = "Download aircraft and maps the server uses"
 	dl.button_pressed = _settings.battle.get("allow_downloads", true)
 	col.add_child(dl)
-	col.add_child(_label("Hosting uses the map, aircraft and bot settings from the hangar.", 13))
+	col.add_child(_label("Server list (master server URL, optional)", 13))
+	var master := LineEdit.new()
+	master.text = _settings.battle.get("master_url", "")
+	master.placeholder_text = "https://..."
+	master.text_changed.connect(func(t): _settings.battle.master_url = t.strip_edges())
+	col.add_child(master)
 	var go := func(mode: String):
 		_settings.battle.player_name = name_edit.text.strip_edges() if name_edit.text.strip_edges() != "" else "Pilot"
-		_settings.battle.address = addr.text.strip_edges()
-		_settings.battle.port = int(port.value)
+		_settings.battle.address = _addr_edit.text.strip_edges()
+		_settings.battle.port = int(_port_spin.value)
 		_settings.battle.allow_downloads = dl.button_pressed
 		_start_battle(mode, pw.text)
+	col.add_child(_button("Join", func(): go.call("client")))
 	col.add_child(_button("Host battle", func(): go.call("host")))
-	col.add_child(_button("Join battle", func(): go.call("client")))
+	col.add_child(_label("Hosting uses the map, aircraft and bot\nsettings from the hangar.", 12))
 	col.add_child(_button("Back", func(): _show("main")))
-	p.add_child(col)
+	cols.add_child(col)
+	p.add_child(cols)
+	_browser = ServerBrowser.new()
+	add_child(_browser)
+	_browser.found.connect(_on_server_found)
+	_browser.finished.connect(func(): _browser_status.text = "%d server(s)" % _servers.size() if not _servers.is_empty() else "No servers found. Enter an address to join directly.")
+	_browser.master_failed.connect(func(r): _browser_status.text = r)
+	_server_list.item_selected.connect(func(i: int):
+		var e: Dictionary = _servers[i]
+		_addr_edit.text = e.address
+		_port_spin.value = e.port)
+	_server_list.item_activated.connect(func(_i): go.call("client"))
+	p.visibility_changed.connect(func(): if p.visible: _refresh_servers())
 	return p
+
+var _addr_edit: LineEdit
+var _port_spin: SpinBox
+
+func _refresh_servers() -> void:
+	_servers.clear()
+	_server_list.clear()
+	_browser_status.text = "Searching ..."
+	_browser.refresh(_settings.battle.get("master_url", ""), _settings.battle.get("favourites", []))
+
+func _on_server_found(e: Dictionary) -> void:
+	var info: Dictionary = e.info
+	var compatible: bool = int(info.get("protocol", 0)) == NetSession.PROTOCOL
+	var text := "%s%s   %s   %d/%d players (+%d bots)   %d ms%s" % [
+		"[locked] " if info.get("password", false) else "", NetSession.clean_text(str(info.get("name", "?")), 40),
+		NetSession.clean_text(str(info.get("map", "")), 30), int(info.get("players", 0)), int(info.get("max", 0)),
+		int(info.get("bots", 0)), e.ping_ms, "" if compatible else "   (different version)"]
+	_servers.append(e)
+	var i := _server_list.add_item(text)
+	_server_list.set_item_tooltip(i, "%s:%d (%s)" % [e.address, e.port, e.source])
+	if not compatible:
+		_server_list.set_item_custom_fg_color(i, Color(1, 1, 1, 0.4))
+
+func _add_favourite() -> void:
+	var f: Array = _settings.battle.get("favourites", [])
+	var addr := "%s:%d" % [_addr_edit.text.strip_edges(), int(_port_spin.value)]
+	if not addr in f:
+		f.append(addr)
+	_settings.battle.favourites = f
+	_settings.save_settings()
+	_browser_status.text = "Saved %s" % addr
 
 func _refresh_bindings() -> void:
 	for action: String in _bind_buttons:

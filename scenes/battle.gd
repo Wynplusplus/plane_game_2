@@ -33,6 +33,9 @@ var next_map_override := ""
 ## After the own aircraft is lost, the camera follows team mates (click for the next).
 var spectating := false
 var player_team := 0
+var status: ServerStatus
+var _announce: HTTPRequest
+var _announce_in := 0.0
 static var _console_thread: Thread
 static var _console_lines: Array[String] = []
 static var _console_mutex := Mutex.new()
@@ -154,8 +157,38 @@ func _start_authoritative() -> void:
 		var text := "Hosting \"%s\" on port %d" % [server_cfg.name, server_cfg.port] if err == OK else "Could not host: %s" % error_string(err)
 		hud.flash(text)
 		print("net: " + text)
+		if err == OK:
+			status = ServerStatus.new()
+			if status.start(ServerStatus.status_port(server_cfg.port), status_info) != OK:
+				push_warning("server: status port %d busy; the server won't show in browsers" % ServerStatus.status_port(server_cfg.port))
+			if server_cfg.public and server_cfg.master_url != "":
+				_announce = HTTPRequest.new()
+				_announce.timeout = 10.0
+				add_child(_announce)
 		if _opts.net == "dedicated" and err == OK:
 			_start_console()
+
+## What server browsers see (status port replies).
+func status_info() -> Dictionary:
+	var humans := net.peers.size() + (0 if _opts.spectate else 1)
+	var bots_alive := bots.filter(func(b): return is_instance_valid(b) and b.aircraft.can_fight()).size()
+	return {"name": server_cfg.name, "map": world.spec.display_name if world else "", "map_id": world.spec.id if world else "",
+		"players": humans, "bots": bots_alive, "max": server_cfg.max_players, "password": server_cfg.password != "",
+		"protocol": NetSession.PROTOCOL, "port": server_cfg.port, "version": str(ProjectSettings.get_setting("application/config/version", "dev")),
+		"time_left": int(rules.time_left) if rules else 0}
+
+## Tells the master server we exist (every 30 s); it checks the status port itself.
+func _announce_tick(delta: float) -> void:
+	if _announce == null:
+		return
+	_announce_in -= delta
+	if _announce_in > 0.0:
+		return
+	_announce_in = 30.0
+	if _announce.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		_announce.cancel_request()
+	var body := JSON.stringify({"port": server_cfg.port, "status_port": ServerStatus.status_port(server_cfg.port)})
+	_announce.request(server_cfg.master_url.trim_suffix("/") + "/announce", ["Content-Type: application/json"], HTTPClient.METHOD_POST, body)
 
 ## Dedicated server: read commands from standard input on a thread (blocking reads), run
 ## them on the main thread. Without a terminal (EOF) the thread just ends.
@@ -503,6 +536,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_poll_console()
+	if status:
+		status.poll()
+	_announce_tick(delta)
 	if _next_match_in > 0.0:
 		_next_match_in -= delta
 		if _next_match_in <= 0.0:
@@ -520,3 +556,7 @@ func _process(delta: float) -> void:
 		bot.world = world
 		aircraft.add_child(bot)
 		controller.set_physics_process(false)
+
+func _exit_tree() -> void:
+	if status:
+		status.stop()

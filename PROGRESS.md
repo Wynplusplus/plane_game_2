@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-29 · R3 (part 2) server browser
+- Status port (game port + 1, `ServerStatus`): answers UDP queries with name, map,
+  players, bots, password flag, protocol and version; rate limited per address.
+- `ServerBrowser` + multiplayer menu list: LAN broadcast discovery, favourites, and the
+  master server's list, each server queried for live info and ping; incompatible versions
+  greyed out; double-click to join.
+- `master/master_server.py` (stdlib): servers announce over HTTP, the master verifies them
+  over UDP before listing, with per-address limits, expiry and cleaned fields; unittest
+  suite. Servers announce with `public=true` + `master_url`.
+- Version 0.9.0 in the project settings (shown to browsers).
+
 ## 2026-11-29 · R3 (part 1) netcode hardening, chat, scoreboard, admin
 - Compact wire format (`Wire`): snapshots with numeric aircraft ids, float positions,
   16-bit rotation/velocities and damage only when it changed (all every 2 s): 16 aircraft
