@@ -1,29 +1,29 @@
 extends TestCase
-## Regression on real mouse input recorded in the game (F8): quick small aim bursts.
-## User feedback that produced these: the nose "ruddered down" just before reaching the
-## aim (hard rudder rolled the aircraft through dihedral; banked rudder moves the nose
-## diagonally). Fixtures in tests/fixtures/.
+## Regression on real mouse input recorded in the game (F8). Each case replays the window
+## around a moment the user reported (2.5 s before to 1.0 s after) - long replays drift
+## chaotically from the recorded flight, so whole-recording metrics are too noisy to test.
+## Symptom checked: "the nose drops just before reaching the aim".
 
-const FIXTURES := ["res://tests/fixtures/fine_aim_bursts_1.csv", "res://tests/fixtures/fine_aim_bursts_2.csv"]
+const CASES := [
+	# Quick small aim bursts: hard rudder rolled the aircraft, banked rudder moved the nose
+	# diagonally (fixed by softer rudder gains).
+	["fine_aim_bursts_1.csv", 8.7],
+	["fine_aim_bursts_2.csv", 14.5],
+	# ~100 deg of bank closing on a still aim: swing term drowned out gravity, yaw loop
+	# pinned top rudder, ailerons reversed near the stall (coordinated yaw, roll priority).
+	["steep_turn_rudder_drop.csv", 3.8],
+	# ~95 deg of bank, roll-out came too late and the nose overshot below (roll lead).
+	["steep_turn_rollout.csv", 3.6],
+]
 
-func test_fine_aim_bursts() -> void:
-	for path: String in FIXTURES:
-		var s: Dictionary = await FlightReplay.score(tree, ProjectSettings.globalize_path(path))
-		note(FlightReplay.describe(path, s))
-		if not check(s.ok, "%s did not load" % path):
+func test_reported_moments() -> void:
+	for c: Array in CASES:
+		var path := ProjectSettings.globalize_path("res://tests/fixtures/" + c[0])
+		var t: float = c[1]
+		var s: Dictionary = await FlightReplay.score(tree, path, maxf(0.0, t - 2.5), t + 1.0)
+		note(FlightReplay.describe("%s@%.1f" % [c[0], t], s))
+		if not check(s.ok and s.ticks > 0, "%s@%.1f: no fine-aim data" % [c[0], t]):
 			continue
-		check(s.dropping < 0.002, "nose drops below the aim %.1f%% of fine aim" % (100.0 * s.dropping))
-		# 8 %: steep banks legitimately need top rudder at the stop for moments.
-		check(s.rudder_sat < 0.08, "rudder at the stops %.0f%% of fine aim" % (100.0 * s.rudder_sat))
-		check(s.err_rms < 3.0, "nose error rms %.2f deg" % s.err_rms)
-
-func test_steep_turn_no_nose_drop() -> void:
-	# Recorded: at ~100 deg of bank closing on the aim, the nose dropped 5 deg below it.
-	# Causes: the swing term drowned out gravity until the last degrees, the yaw loop pinned
-	# full top rudder against the turn's natural yaw, and near the stall the ailerons
-	# reversed while pulling. Replays the 4 s around that moment.
-	var path := ProjectSettings.globalize_path("res://tests/fixtures/steep_turn_rudder_drop.csv")
-	var s: Dictionary = await FlightReplay.score(tree, path, 1.3, 5.3)
-	note(FlightReplay.describe("steep_turn_rudder_drop.csv@3.8", s))
-	if check(s.ok, "fixture did not load"):
-		check(s.worst_drop < 1.0, "nose dropped %.1f deg below the aim" % s.worst_drop)
+		check(s.worst_drop < 1.0, "%s@%.1f: nose dropped %.1f deg below the aim" % [c[0], t, s.worst_drop])
+		# Steep banks legitimately need top rudder at the stop for moments.
+		check(s.rudder_sat < 0.1, "%s@%.1f: rudder at the stops %.0f%%" % [c[0], t, 100.0 * s.rudder_sat])

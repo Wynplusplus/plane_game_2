@@ -57,6 +57,8 @@ var _aim_rate_slow: Vector3 = Vector3.ZERO
 var _yaw_integral: float = 0.0
 var _slip_slow: float = 0.0
 var _sustained: float = 0.0
+var _last_off: float = -1.0
+var _closing_rate: float = 0.0
 ## Last steering-law internals, for diagnostics.
 var debug := {}
 var _ff_pitch: float = 0.0
@@ -96,8 +98,15 @@ const ELEVATOR_FF_TIME := 0.05
 const PATH_BANK_ACCEL := 1.0
 ## Gain (1/s) of the acceleration that swings the nose onto the aim (bank-to-turn).
 const SWING_GAIN := 1.4
+## Cap (in g) of that acceleration in the bank calculation: lower keeps gravity in the
+## picture, so the aircraft does not lie at 90+ deg of bank when the aim is only slightly
+## off level (and then has to roll out at the end, losing the nose). The pull itself is not
+## limited by this - the pitch loop flies the full G.
+const SWING_CAP_G := 6.5
 ## How much the pull is eased (0..1) while a big roll is in progress.
 const ROLL_PRIORITY := 0.6
+## Look-ahead (s) on the closing rate when sizing the bank (time to roll out).
+const ROLL_LEAD := 0.3
 
 ## Body-frame rotation rate of the aim direction itself, low-pass filtered.
 ## Mouse input moves the aim once per rendered frame, not every physics tick, so the rate is
@@ -150,8 +159,23 @@ func _autopilot(delta: float) -> Vector3:
 	# Capped at what the airframe can pull: beyond that a larger swing term only drowns out
 	# gravity, so a steep bank is held until the last degrees and the roll-out comes too
 	# late (recorded: 100 deg of bank, nose dropped 5 deg below the aim).
-	var swing := (target - Vector3.FORWARD) * speed * SWING_GAIN
-	swing = swing.limit_length((g_limit - 1.0) * 9.81)
+	# Lead: the roll-out takes time, so size the swing on the offset that will remain after
+	# ~ROLL_LEAD seconds at the current closing rate. Without it a steep bank is held until
+	# the last degrees and the nose, still swinging, overshoots past the aim (recorded at
+	# ~95 deg of bank: 3 deg below the aim).
+	var closing := 0.0
+	if delta > 0.0 and _last_off >= 0.0:
+		closing = (_last_off - off_angle) / delta
+	_last_off = off_angle
+	_closing_rate = lerpf(_closing_rate, closing, minf(1.0, delta / 0.1))
+	# Only matters when there is a big roll-out ahead (steep bank); elsewhere it would just
+	# slow the closing on the aim.
+	var up_lead := Vector3.UP * basis
+	var lead := ROLL_LEAD * smoothstep(deg_to_rad(30.0), deg_to_rad(70.0), absf(atan2(-up_lead.x, up_lead.y)))
+	var predicted_off := maxf(off_angle - maxf(_closing_rate, 0.0) * lead, 0.0)
+	var lead_scale := predicted_off / maxf(off_angle, 1e-4)
+	var swing := (target - Vector3.FORWARD) * speed * SWING_GAIN * lead_scale
+	swing = swing.limit_length(SWING_CAP_G * 9.81)
 	swing.x *= smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle)
 	# Slowly filtered and with a dead zone, so it only answers sustained aim movement:
 	# flicks and hand tremor stay with yaw/pitch.

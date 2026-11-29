@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-11-29 · Steep-bank roll-out lead (new recordings)
+- New recordings (~95 deg of bank, aim still): the roll-out started ~10 deg from the aim
+  and took ~0.5 s, so the nose - still swinging down with pull and gravity - overshot
+  ~3 deg below the aim. A lower swing cap made it worse (bank angle was not the cause).
+- Roll lead: the bank is sized on the offset that will remain after ~0.3 s at the current
+  closing rate (only in steep banks). Reported moments now 0 drop.
+- Recorded-flight tests now replay windows around reported moments (whole-recording
+  replays drift chaotically and made the metrics noisy). Open: very fast flicks
+  (~90 deg/s) still show a brief ~2 deg nose lag below the aim.
+
 ## 2026-11-29 · Nose drop closing on the aim in steep turns (new recordings)
 - New recordings: at ~100 deg of bank with the aim still, the nose dropped ~5-7 deg below
   the aim just before reaching it (rudder and ailerons at the stops).
