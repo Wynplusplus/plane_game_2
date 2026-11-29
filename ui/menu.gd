@@ -25,7 +25,29 @@ var _waiting_action := ""
 var _bind_buttons: Dictionary = {}
 var _settings: Node
 
+## Command-line start without the menu (exported builds can't take a scene path):
+## --dedicated / --host / --join / --replay / --battle go straight to a battle (which reads
+## the same options), --training and --free-flight to those scenes.
+static var _cmdline_handled := false
+
+static func start_scene_from_args(args: PackedStringArray) -> String:
+	for a in args:
+		for flag in ["--dedicated", "--host", "--join", "--replay", "--battle"]:
+			if a == flag or a.begins_with(flag + "="):
+				return "res://scenes/battle.tscn"
+		if a == "--training":
+			return "res://scenes/training.tscn"
+		if a == "--free-flight":
+			return "res://scenes/test_flight.tscn"
+	return ""
+
 func _ready() -> void:
+	if not _cmdline_handled:
+		_cmdline_handled = true
+		var target := start_scene_from_args(OS.get_cmdline_user_args())
+		if target != "":
+			get_tree().change_scene_to_file.call_deferred(target)
+			return
 	Content.restore_local()   # back from a server that had its own packs
 	_settings = get_node("/root/Settings")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

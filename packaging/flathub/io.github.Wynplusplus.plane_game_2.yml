@@ -30,7 +30,7 @@ modules:
       - install -Dm644 ${FLATPAK_ID}.metainfo.xml ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
     sources:
       - type: file
-        url: https://github.com/Wynplusplus/plane_game_2/releases/download/v0.9.0/plane_game_2-0.9.0.pck
+        url: https://github.com/Wynplusplus/plane_game_2/releases/download/v0.9.1/plane_game_2-0.9.1.pck
         dest-filename: plane_game_2.pck
         sha256: REPLACE_WITH_THE_SHA256_FROM_THE_RELEASE
       - type: file

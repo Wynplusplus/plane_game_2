@@ -66,3 +66,10 @@ func test_gamepad_defaults_and_curve() -> void:
 	check(not events.any(func(e): return e is InputEventKey and e.physical_keycode == KEY_SPACE), "old key still bound")
 	settings.reset_bindings()
 	check(Settings.event_text("fire_secondary").begins_with("Space"), "reset failed: %s" % Settings.event_text("fire_secondary"))
+
+func test_command_line_start() -> void:
+	var menu := load("res://ui/menu.gd")
+	check(menu.start_scene_from_args(PackedStringArray(["--dedicated", "--config=x.cfg"])) == "res://scenes/battle.tscn", "--dedicated")
+	check(menu.start_scene_from_args(PackedStringArray(["--join=1.2.3.4:5"])) == "res://scenes/battle.tscn", "--join")
+	check(menu.start_scene_from_args(PackedStringArray(["--training"])) == "res://scenes/training.tscn", "--training")
+	check(menu.start_scene_from_args(PackedStringArray(["--name=x"])) == "", "plain options must open the menu")

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.1 (2026-11-29)
+
+- Fix: the release builds ignored scene paths on the command line, so the dedicated
+  server (and `--join` from a terminal) did not start. The game now reads its start
+  options itself: `-- --dedicated`, `--host`, `--join=<addr>`, `--replay`, `--battle`,
+  `--training`, `--free-flight` (see `docs/hosting.md`).
+- Free flight: Esc opens the pause menu.
+- The release build is now started and checked automatically before it is published.
+
 ## 0.9.0 (2026-11-29): first public test release
 
 Realistic WWII air combat against bots or online.

@@ -8,8 +8,10 @@ stay up for a while, then the next map in the rotation starts.
 ## Quick start
 
 ```sh
-# From the game folder (or with the exported headless server binary):
-godot --headless --path . res://scenes/battle.tscn -- --dedicated --config=server.cfg
+# Release server build (plane_game_2-server-<version>-linux-x86_64.tar.gz):
+./plane_game_2-server.x86_64 -- --dedicated --config=server.cfg
+# From source:
+godot --headless --path . -- --dedicated --config=server.cfg
 ```
 
 Copy `docs/server.example.cfg` to `server.cfg` and edit it; every key is explained there.
@@ -17,7 +19,7 @@ Without `--config`, the server uses the command-line options instead (`--dedicat
 --map=<id> --bots=<per team> --skill=<0..1>`).
 
 Players join through **Multiplayer → Join battle** (address and port), or with
-`-- --join=<address>:<port> --name=<pilot> [--password=<pw>]`.
+`./plane_game_2.x86_64 -- --join=<address>:<port> --name=<pilot> [--password=<pw>]`.
 
 Open the UDP ports in your firewall/router: the game port (24680 by default) and the
 **status port** (game port + 1), which answers server-browser queries (name, map,

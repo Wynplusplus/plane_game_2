@@ -47,6 +47,16 @@ jobs:
           (cd export/server && tar czf "../../dist/plane_game_2-server-$v-linux-x86_64.tar.gz" .)
           (cd dist && sha256sum * > SHA256SUMS)
           cat dist/SHA256SUMS
+      - name: Smoke test the exported builds
+        run: |
+          # The dedicated server must start hosting from the release binary.
+          (cd export/server && timeout 60 ./plane_game_2-server.x86_64 --quit-after 600 -- --dedicated=24711 --bots=2 --no-console) > server.log 2>&1 || true
+          cat server.log | grep -v -e leaked -e RID | head -20
+          grep -q 'Hosting' server.log
+          ! grep -q 'SCRIPT ERROR' server.log
+          # The game must start into its menu without script errors.
+          (cd export/linux && timeout 60 ./plane_game_2.x86_64 --headless --quit-after 300) > game.log 2>&1 || true
+          ! grep -q 'SCRIPT ERROR' game.log
       - name: Release notes
         run: |
           v="${GITHUB_REF_NAME#v}"

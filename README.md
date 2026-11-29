@@ -65,10 +65,10 @@ clicks **Host battle**, or runs a dedicated server: see [docs/hosting.md](docs/h
 
 ```sh
 godot --path .                                   # menu
-godot --path . res://scenes/battle.tscn -- --map=valley --aircraft=p51d --bots=6 --runway
-godot --path . res://scenes/test_flight.tscn     # free flight (T: target drone, R: restart)
-godot --headless --path . res://scenes/battle.tscn -- --dedicated --config=server.cfg
-godot --path . res://scenes/battle.tscn -- --join=192.168.1.10:24680 --name=Me
+godot --path . -- --battle --map=valley --aircraft=p51d --bots=6 --runway
+godot --path . -- --free-flight                 # free flight (T: target drone, R: restart)
+godot --headless --path . -- --dedicated --config=server.cfg
+godot --path . -- --join=192.168.1.10:24680 --name=Me
 tools/test.sh [filter]                           # headless tests (GODOT=<binary>; Flatpak by default)
 (cd master && python3 -m unittest)               # master server tests
 ```
