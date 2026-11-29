@@ -1,5 +1,20 @@
 # Progress
 
+## 2026-11-29 · Nose drop closing on the aim in steep turns (new recordings)
+- New recordings: at ~100 deg of bank with the aim still, the nose dropped ~5-7 deg below
+  the aim just before reaching it (rudder and ailerons at the stops).
+- Found with `tools/score_events.sh` (replays 2.5 s before / 1.5 s after each reported
+  moment) and `tools/replay.gd ... --debug` (steering-law internals):
+  1. the swing term (nose-onto-aim acceleration) was ~10x gravity until the last degrees,
+     so the steep bank was held too long; now gain 1.4 and capped at the available g;
+  2. the yaw-rate loop held body yaw rate at zero, pinning full top rudder against the
+     natural yaw of a steep bank; now targets the coordinated yaw rate (steep bank, aim
+     not turning - otherwise the aim-rate feed-forward already covers it);
+  3. near the stall the down-going aileron stalled its section and the roll reversed;
+     now the pull is eased (up to 60 %) while a big roll is in progress.
+  Also fixed: the "push instead of rolling inverted" branch could fire in steep banks.
+- Steep-turn moments: worst drop 4.8 deg -> 0. Fixture + regression test.
+
 ## 2026-11-29 · Nose "ruddered down" before reaching the aim: found with recordings
 - The user's F8 recordings showed quick small aim bursts (20-60 deg/s for ~0.1 s). The
   rudder loop slammed to the stops for few-degree errors; the sideslip rolled the aircraft

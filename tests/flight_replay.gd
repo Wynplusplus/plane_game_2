@@ -36,8 +36,15 @@ static func screen_err(aim: Vector3, nose: Vector3, cam_up: Vector3) -> Vector2:
 ## err_rms (deg), bank_rms (deg), rudder_sat / aileron_sat (fraction at the stops),
 ## dropping (fraction of time the nose is below the aim and itself moving down while the
 ## aim is not - the "nose drops just before reaching the aim" symptom), drop_times.
-static func score(tree: SceneTree, path: String) -> Dictionary:
-	var rows := load_rows(path)
+static func score(tree: SceneTree, path: String, from_s := 0.0, to_s := 1e9) -> Dictionary:
+	var all_rows := load_rows(path)
+	var rows: Array[Dictionary] = []
+	if not all_rows.is_empty():
+		var t_first := float(all_rows[0]["t"])
+		for r in all_rows:
+			var tr := float(r["t"]) - t_first
+			if tr >= from_s and tr <= to_s:
+				rows.append(r)
 	var out := {"ok": false}
 	if rows.size() < 10:
 		return out
@@ -58,10 +65,11 @@ static func score(tree: SceneTree, path: String) -> Dictionary:
 	var rud_sat := 0
 	var ail_sat := 0
 	var drops := 0
+	var worst_drop := 0.0
 	var drop_times: Array[float] = []
 	var prev_nose := -ac.global_basis.z
 	var prev_aim := v3(r0, "aim")
-	var t0 := float(r0["t"])
+	var t0 := float(all_rows[0]["t"])
 	for r in rows:
 		ac.pilot.aim_dir = v3(r, "aim")
 		ac.pilot.mouse_aim = r["mouse_aim"] == "1"
@@ -73,7 +81,7 @@ static func score(tree: SceneTree, path: String) -> Dictionary:
 		var t := float(r["t"]) - t0
 		var nose := -ac.global_basis.z
 		var e := screen_err(ac.pilot.aim_dir, nose, v3(r, "cam_up"))
-		if e.length() < 6.0 and t > WARMUP_S:
+		if e.length() < 6.0 and t > from_s + WARMUP_S:
 			n += 1
 			err2 += e.length_squared()
 			if absf(nose.y) < 0.8:
@@ -87,6 +95,7 @@ static func score(tree: SceneTree, path: String) -> Dictionary:
 			var aim_up_rate := rad_to_deg((ac.pilot.aim_dir - prev_aim).dot(cam.y)) * TICKS
 			if e.y < -0.3 and nose_up_rate < -4.0 and aim_up_rate > -1.0:
 				drops += 1
+				worst_drop = maxf(worst_drop, -e.y)
 				if drop_times.is_empty() or t - drop_times[-1] > 0.3:
 					drop_times.append(t)
 		prev_nose = nose
@@ -94,13 +103,13 @@ static func score(tree: SceneTree, path: String) -> Dictionary:
 	world.free()
 	var m := maxf(n, 1)
 	return {"ok": true, "ticks": n, "err_rms": sqrt(err2 / m), "bank_rms": sqrt(bank2 / m),
-		"rudder_sat": rud_sat / m, "aileron_sat": ail_sat / m, "dropping": drops / m, "drop_times": drop_times}
+		"rudder_sat": rud_sat / m, "aileron_sat": ail_sat / m, "dropping": drops / m, "drop_times": drop_times, "worst_drop": worst_drop}
 
 static func describe(path: String, s: Dictionary) -> String:
 	if not s.ok:
 		return "%s: no data" % path.get_file()
-	var line := "%s: fine-aim ticks %d, nose err rms %.2f deg, bank rms %.1f deg, rudder sat %.0f%%, aileron sat %.0f%%, nose-dropping %.1f%%" % [
-		path.get_file(), s.ticks, s.err_rms, s.bank_rms, 100.0 * s.rudder_sat, 100.0 * s.aileron_sat, 100.0 * s.dropping]
+	var line := "%s: fine-aim ticks %d, nose err rms %.2f deg, bank rms %.1f deg, rudder sat %.0f%%, aileron sat %.0f%%, nose-dropping %.1f%% (worst %.1f deg below)" % [
+		path.get_file(), s.ticks, s.err_rms, s.bank_rms, 100.0 * s.rudder_sat, 100.0 * s.aileron_sat, 100.0 * s.dropping, s.worst_drop]
 	if not s.drop_times.is_empty():
 		line += "  drops at " + ", ".join(s.drop_times.slice(0, 6).map(func(x): return "%.1f" % x))
 	return line

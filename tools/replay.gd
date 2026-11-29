@@ -36,6 +36,14 @@ func _load(path: String) -> Array[Dictionary]:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() > 0 and args[0] == "--events":
+		# --events <csv>:<t> ...  replay 2.5 s before to 1.5 s after each reported moment
+		for spec_arg in args.slice(1):
+			var parts: PackedStringArray = spec_arg.rsplit(":", true, 1)
+			var t := float(parts[1])
+			print(FlightReplay.describe("%s@%.1f" % [parts[0].get_file(), t], await FlightReplay.score(self, parts[0], maxf(0.0, t - 2.5), t + 1.5)))
+		quit()
+		return
 	if args.size() > 0 and args[0] == "--score":
 		for path in args.slice(1):
 			print(FlightReplay.describe(path, await FlightReplay.score(self, path)))
@@ -104,4 +112,8 @@ func _run() -> void:
 			var rec := screen_err(_v(r, "aim"), _v(r, "nose"), cam_up)
 			var sim := screen_err(ac.pilot.aim_dir, -ac.global_basis.z, cam_up)
 			print("%6.2f (%+6.2f,%+6.2f) (%+6.2f,%+6.2f)  %+.2f/%+.2f/%+.2f  %+5.0f %4.0f" % [t, rec.x, rec.y, sim.x, sim.y, ac.get_control_command("pitch"), ac.get_control_command("yaw"), ac.get_control_command("roll"), rad_to_deg(ac.bank_angle), ac.ias() * 3.6])
+			if "--debug" in args:
+				var d: Dictionary = ac.instructor().debug
+				var fa := ac.instructor()
+				print("        off %.1f pitchErr %+.1f yawErr %+.1f | roll: err %+.0f (bank %+.0f level %+.0f) w %.2f sust %.2f slip %.2f | demand %s rates %s" % [d.get("off", 0), d.get("pitch_err", 0), d.get("yaw_err", 0), d.get("roll_err", 0), d.get("bank_err", 0), d.get("level_err", 0), d.get("bank_w", 0), d.get("sustained", 0), d.get("slip_w", 0), fa.control_input * fa.max_angular_rates, ac.local_angular_velocity])
 	quit()

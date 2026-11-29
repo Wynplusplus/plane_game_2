@@ -71,7 +71,9 @@ func test_nose_lands_on_aim_after_turn() -> void:
 		await run(2.0)
 		var err := rad_to_deg((-ac.global_basis.z).angle_to(aim))
 		note("turn at %+.0f deg/s, stop: nose %.2f deg off 2 s later" % [rate_dps, err])
-		check(err < 0.1, "nose %.2f deg off the aim 2 s after a %+.0f deg/s turn" % [err, rate_dps])
+		# 0.15: after fast turns the aircraft ends steeply banked, where the rudder now only
+		# coordinates (see the steep-turn regression); a hundredth or two remains at 2 s.
+		check(err < 0.15, "nose %.2f deg off the aim 2 s after a %+.0f deg/s turn" % [err, rate_dps])
 		cleanup()
 
 func test_vertical_sweep_stops_cleanly() -> void:

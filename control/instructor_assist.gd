@@ -56,6 +56,9 @@ var _raw_aim_rate_world: Vector3 = Vector3.ZERO
 var _aim_rate_slow: Vector3 = Vector3.ZERO
 var _yaw_integral: float = 0.0
 var _slip_slow: float = 0.0
+var _sustained: float = 0.0
+## Last steering-law internals, for diagnostics.
+var debug := {}
 var _ff_pitch: float = 0.0
 
 func update(delta: float) -> void:
@@ -91,6 +94,10 @@ const ELEVATOR_PER_RATE := 0.0
 const ELEVATOR_FF_TIME := 0.05
 ## Max sideways acceleration (m/s^2, ~6 deg of bank) used to bring the flight path round.
 const PATH_BANK_ACCEL := 1.0
+## Gain (1/s) of the acceleration that swings the nose onto the aim (bank-to-turn).
+const SWING_GAIN := 1.4
+## How much the pull is eased (0..1) while a big roll is in progress.
+const ROLL_PRIORITY := 0.6
 
 ## Body-frame rotation rate of the aim direction itself, low-pass filtered.
 ## Mouse input moves the aim once per rendered frame, not every physics tick, so the rate is
@@ -140,7 +147,11 @@ func _autopilot(delta: float) -> Vector3:
 	# zone. Plus the turn acceleration the aim's own motion asks for (aim_rate x velocity),
 	# smoothed more than the rate feed-forward so per-frame mouse steps don't twitch the
 	# wings; without it the bank in a steady turn could only come from a steady lag.
-	var swing := (target - Vector3.FORWARD) * speed * 2.0
+	# Capped at what the airframe can pull: beyond that a larger swing term only drowns out
+	# gravity, so a steep bank is held until the last degrees and the roll-out comes too
+	# late (recorded: 100 deg of bank, nose dropped 5 deg below the aim).
+	var swing := (target - Vector3.FORWARD) * speed * SWING_GAIN
+	swing = swing.limit_length((g_limit - 1.0) * 9.81)
 	swing.x *= smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle)
 	# Slowly filtered and with a dead zone, so it only answers sustained aim movement:
 	# flicks and hand tremor stay with yaw/pitch.
@@ -150,6 +161,7 @@ func _autopilot(delta: float) -> Vector3:
 	var tau := bank_filter_time if rising else bank_release_time
 	_aim_rate_slow = _aim_rate_slow.lerp(aim_rate, minf(1.0, delta / tau))
 	var sustained := smoothstep(deg_to_rad(bank_rate_zone_dps), deg_to_rad(bank_rate_zone_dps * 3.0), _aim_rate_slow.length())
+	_sustained = sustained
 	var turn_accel := _aim_rate_slow.cross(linear_velocity * basis) * aim_rate_feed_forward * sustained
 	# When the nose is on the aim but the flight path is not (a large sideslip held on the
 	# rudder, e.g. after a reversal), bank toward the aim relative to the flight path so the
@@ -176,7 +188,12 @@ func _autopilot(delta: float) -> Vector3:
 	var bank_weight := maxf(smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle), maxf(sustained, slip_weight))
 	var roll_error := lerpf(level_error, bank_error, bank_weight)
 	# The airframe answers more slowly at low speed: soften the pitch loop there.
-	direction_pitch_pid.update(delta, pitch_error * clampf(air_speed / tuned_airspeed, 0.6, 1.0))
+	debug = {"off": rad_to_deg(off_angle), "pitch_err": rad_to_deg(pitch_error), "yaw_err": rad_to_deg(yaw_error), "roll_err": rad_to_deg(roll_error), "bank_err": rad_to_deg(bank_error), "level_err": rad_to_deg(level_error), "bank_w": bank_weight, "sustained": sustained, "slip_w": slip_weight}
+	# Roll first, then pull: near the stall the down-going aileron stalls its wing section and
+	# the roll reverses (recorded: full aileron, aircraft kept rolling the other way while the
+	# nose dropped). When a big roll is needed, ease the pull to keep the ailerons working.
+	var unload := 1.0 - ROLL_PRIORITY * smoothstep(deg_to_rad(15.0), deg_to_rad(45.0), absf(roll_error))
+	direction_pitch_pid.update(delta, pitch_error * clampf(air_speed / tuned_airspeed, 0.6, 1.0) * unload)
 	direction_yaw_pid.update(delta, yaw_error)
 	# Small integral on the yaw angle so the nose ends exactly on the aim (proportional yaw
 	# alone leaves a droop against the airframe's weathervane stability). Only integrates
@@ -226,6 +243,15 @@ func flight_assist(delta: float) -> void:
 		var pos_rate := maxf(0.0, (g_limit + zero_effort_g) * 9.81 / air_speed)
 		var neg_rate := maxf(0.0, (negative_g_limit - zero_effort_g) * 9.81 / air_speed)
 		demand.x = clampf(demand.x, -neg_rate, pos_rate)
+	# Coordinated yaw rate: with no sideslip the nose yaws with the flight path, which gravity
+	# curves sideways in a bank (r = g * up_body.x / V). Holding body yaw rate at zero instead
+	# pinned full top rudder in steep banks, and the sideslip that made then fought the
+	# roll-out (recorded: 100 deg of bank, roll-out at 0.3 rad/s, nose dropped 5 deg).
+	var up_body := Vector3.UP * global_transform.basis
+	# Only in steep banks and while the aim is not turning: when the aim turns, its rate
+	# feed-forward already carries the turn's yaw rate and adding this double-counts it.
+	var steep_bank := smoothstep(deg_to_rad(35.0), deg_to_rad(65.0), absf(atan2(-up_body.x, up_body.y)))
+	demand.y += 9.81 * up_body.x / maxf(air_speed, 30.0) * steep_bank * (1.0 - _sustained)
 	angular_rate_error = demand - local_angular_velocity
 	# Proportional part scaled with dynamic pressure; the trim (integral) part is in surface
 	# units and only integrates near the demanded rate and when not saturated, so it can
