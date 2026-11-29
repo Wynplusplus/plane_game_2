@@ -56,6 +56,9 @@ func _options() -> Dictionary:
 			o.address = target.get_slice(":", 0)
 			if ":" in target:
 				o.port = int(target.get_slice(":", 1))
+		elif arg == "--replay" or arg.begins_with("--replay="):
+			o.net = "replay"
+			o.replay_path = arg.get_slice("=", 1) if "=" in arg else ""
 		elif arg.begins_with("--name="):
 			o.player_name = arg.trim_prefix("--name=")
 	return o
@@ -89,12 +92,23 @@ func _ready() -> void:
 	net.battle = self
 	net.player_name = _opts.player_name
 	add_child(net)
+	if _opts.net == "replay":
+		_setup_mirror()
+		var path: String = _opts.get("replay_path", "")
+		if path == "":
+			path = NetSession.latest_replay()
+		var data := NetSession.load_replay(path) if path != "" else {}
+		if data.is_empty():
+			hud.message = "No replay found" if path == "" else "Could not read %s" % path
+			return
+		controller.set_physics_process(false)
+		net.start_playback(data)
+		_replay_target = 0
+		_follow_replay_target()
+		hud.flash("Replay: Tab next aircraft, P pause, Shift/Ctrl speed")
+		return
 	if _opts.net == "client":
-		# The server runs the battle; this side mirrors it.
-		rules.mirror = true
-		world.get_node("Projectiles").cosmetic = true
-		for aa in WorldQuery.in_world(world, "aa_guns"):
-			aa.set_physics_process(false)
+		_setup_mirror()
 		hud.message = "Connecting to %s:%d ..." % [_opts.address, _opts.port]
 		net.connected.connect(func(): hud.message = "")
 		net.connection_failed.connect(func(): hud.message = "Connection failed")
@@ -104,6 +118,8 @@ func _ready() -> void:
 			hud.message = "Could not connect (%s)" % error_string(err)
 		return
 	_spawn_teams()
+	net.start_recording()
+	rules.match_over.connect(func(_r): print("replay saved: ", net.save_replay()))
 	if _opts.net in ["host", "dedicated"]:
 		var err := net.host(_opts.port)
 		hud.flash("Hosting on port %d" % _opts.port if err == OK else "Could not host: %s" % error_string(err))
@@ -152,6 +168,27 @@ func _spawn_teams() -> void:
 		controller.attach(aircraft, rig)
 		controller.set_physics_process(false)
 		controller.set_process_unhandled_input(false)
+
+## The server (or a replay) decides everything; this side only shows it.
+func _setup_mirror() -> void:
+	rules.mirror = true
+	world.get_node("Projectiles").cosmetic = true
+	for aa in WorldQuery.in_world(world, "aa_guns"):
+		aa.set_physics_process(false)
+
+var _replay_target := 0
+
+func _follow_replay_target() -> void:
+	var planes: Array = rules.pilots.keys().filter(func(a): return is_instance_valid(a))
+	if planes.is_empty():
+		return
+	_replay_target = posmod(_replay_target, planes.size())
+	var ac: Aircraft = planes[_replay_target]
+	aircraft = ac
+	hud.aircraft = ac
+	rig.target = ac
+	rig.reset_to(-ac.global_basis.z, true)
+	hud.flash(rules.pilots[ac].name)
 
 func attach_player(ac: Aircraft) -> void:
 	aircraft = ac
@@ -216,13 +253,31 @@ func _spawn_ground_units() -> void:
 				rules.register_ground_unit(u)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not net.playback.is_empty():
+		if event.is_action_pressed("next_target"):
+			_replay_target += 1
+			_follow_replay_target()
+		elif event.is_action_pressed("replay_pause"):
+			net.playback_paused = not net.playback_paused
+		elif event.is_action_pressed("ui_cancel"):
+			get_tree().change_scene_to_file("res://scenes/menu.tscn")
+		return
+	if event.is_action_pressed("save_replay") and net.recording:
+		var path := net.save_replay()
+		hud.flash("Replay saved" if path != "" else "Replay not saved")
+		print("replay saved: ", path)
 	if event.is_action_pressed("reset_flight") and rules.over:
 		get_tree().reload_current_scene()
 	elif event.is_action_pressed("ui_cancel") and rules.over:
 		if ResourceLoader.exists("res://scenes/menu.tscn"):
 			get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not net.playback.is_empty():
+		if Input.is_action_pressed("throttle_up"):
+			net.playback_speed = minf(net.playback_speed + delta * 2.0, 8.0)
+		if Input.is_action_pressed("throttle_down"):
+			net.playback_speed = maxf(net.playback_speed - delta * 2.0, 0.25)
 	# --demo: an autonomous player for screenshots (the player's aircraft flown by a bot).
 	if "--demo" in OS.get_cmdline_user_args() and aircraft and is_instance_valid(aircraft) and not aircraft.has_node("DemoBot"):
 		var bot := BotController.new()

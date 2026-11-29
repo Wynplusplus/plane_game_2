@@ -1,5 +1,22 @@
 # Progress
 
+## 2026-11-29 · M9 polish
+- Sound without assets: `SoundBank` synthesises an engine loop, MG and cannon shots,
+  explosion, hit tick and wind at startup. `AircraftAudio` (3D, per aircraft): engine
+  pitch/volume from power and airspeed, gunfire while firing with ammunition, wind by
+  IAS, Doppler. Explosions and hit markers have sounds.
+- Effects: wingtip vapour above 4 g at low altitude and contrails above 7500 m, drawn as
+  camera-facing ribbons from each tip's per-tick positions (particles left gaps of metres
+  at combat speed because they emit once per rendered frame).
+- Replays: every offline/hosted battle records 10 Hz snapshots + joins, kill feed and
+  ground kills (zstd-compressed to `user://replays/`, saved at the end or with F9). The
+  replay mode plays them through the network client path (Tab next aircraft, P pause,
+  Shift/Ctrl speed; "Watch last replay" in the menu, or `-- --replay[=path]`); the end
+  state matches the recording exactly.
+- Gamepad/HOTAS: default stick, trigger and button bindings, right stick aims, response
+  curve and deadzone, absolute HOTAS throttle axis; rebinding replaces only the same
+  device type. Joystick options in the settings page.
+
 ## 2026-11-29 · M8 multiplayer
 - `NetSession` (ENet, server-authoritative): clients send their `PilotInput` every tick;
   the server simulates everything (flight, bots, damage, rules) and sends 30 Hz snapshots

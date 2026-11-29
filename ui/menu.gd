@@ -113,6 +113,7 @@ func _main_page() -> Control:
 	box.add_theme_constant_override("separation", 12)
 	box.add_child(_button("Hangar / Battle", func(): _show("hangar")))
 	box.add_child(_button("Multiplayer", func(): _show("multiplayer")))
+	box.add_child(_button("Watch last replay", func(): _start_battle("replay")))
 	box.add_child(_button("Free flight", _free_flight))
 	box.add_child(_button("Settings", func(): _show("settings")))
 	box.add_child(_button("Key bindings", func(): _show("bindings")))
@@ -212,12 +213,15 @@ func _slider_row(text: String, lo: float, hi: float, step: float, value: float, 
 	return row
 
 func _settings_page() -> Control:
-	var p := _panel(Rect2(340, 150, 520, 460))
+	var p := _panel(Rect2(340, 130, 520, 600))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 6)
 	col.add_child(_slider_row("Mouse sensitivity", 0.3, 3.0, 0.05, _settings.mouse_sensitivity, func(v): _settings.mouse_sensitivity = v))
 	col.add_child(_slider_row("Field of view", 55.0, 90.0, 1.0, _settings.fov, func(v): _settings.fov = v))
 	col.add_child(_slider_row("Volume", 0.0, 1.0, 0.05, _settings.master_volume, func(v): _settings.master_volume = v))
+	col.add_child(_slider_row("Stick response curve", 0.0, 1.0, 0.05, _settings.joy_curve, func(v): _settings.joy_curve = v))
+	col.add_child(_slider_row("Stick deadzone", 0.0, 0.3, 0.01, _settings.joy_deadzone, func(v): _settings.joy_deadzone = v))
+	col.add_child(_slider_row("HOTAS throttle axis (-1 = off)", -1, 7, 1, _settings.joy_throttle_axis, func(v): _settings.joy_throttle_axis = int(v)))
 	for item: Array in [["Invert mouse Y", "invert_y"], ["Fullscreen", "fullscreen"], ["Shadows", "shadows"], ["Clouds", "clouds"]]:
 		var c := CheckBox.new()
 		c.text = item[0]

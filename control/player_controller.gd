@@ -12,6 +12,9 @@ const THROTTLE_RATE := 0.5
 ## Flap positions: up, combat, take-off, landing (mouse wheel steps, F cycles).
 const FLAP_STEPS := [0.0, 0.33, 0.66, 1.0]
 const MOUSE_STICK_GAIN := 0.004
+## Right stick aiming speed (equivalent mouse pixels per second at full deflection).
+const AIM_STICK_RATE := 900.0
+var _last_throttle_axis := INF
 
 var aircraft: Aircraft
 var rig: MouseAimRig
@@ -80,10 +83,15 @@ func _physics_process(delta: float) -> void:
 		throttle = maxf(throttle - THROTTLE_RATE * delta, 0.0)
 	flaps = FLAP_STEPS[flap_step]
 
+	_throttle_axis()
 	var p := aircraft.pilot
-	var key_pitch := Input.get_axis("pitch_down", "pitch_up")
-	var key_roll := Input.get_axis("roll_right", "roll_left")
-	var key_yaw := Input.get_axis("yaw_right", "yaw_left")
+	var key_pitch := curve(Input.get_axis("pitch_down", "pitch_up"))
+	var key_roll := curve(Input.get_axis("roll_right", "roll_left"))
+	var key_yaw := curve(Input.get_axis("yaw_right", "yaw_left"))
+	# Right stick moves the aim like the mouse.
+	var aim_stick := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+	if aim_stick != Vector2.ZERO:
+		rig.apply_mouse(aim_stick * absf(aim_stick.length()) * AIM_STICK_RATE * delta)
 	var any_key := key_pitch != 0.0 or key_roll != 0.0 or key_yaw != 0.0
 	# Manual handoff (wt-mouse-aim's global "my controls / your controls"): any flight key
 	# switches the instructor off on every axis; it stays off until MANUAL_HOLD after the last
@@ -114,3 +122,21 @@ func _physics_process(delta: float) -> void:
 	p.brake = 1.0 if Input.is_action_pressed("brake") else 0.0
 	p.fire_primary = Input.is_action_pressed("fire_primary") or demo_fire
 	p.fire_secondary = Input.is_action_pressed("fire_secondary")
+
+## Response curve for analog inputs (keys are +-1 and unaffected): blends linear with cubic.
+static func curve(v: float) -> float:
+	var settings = Engine.get_main_loop().root.get_node_or_null("Settings") if Engine.get_main_loop() else null
+	var expo: float = settings.joy_curve if settings else 0.4
+	return v * (1.0 - expo) + v * v * v * expo
+
+## HOTAS throttle lever: absolute position (only when it moves, so keys still work).
+func _throttle_axis() -> void:
+	var settings = get_node_or_null("/root/Settings")
+	if settings == null or settings.joy_throttle_axis < 0 or Input.get_connected_joypads().is_empty():
+		return
+	var raw := Input.get_joy_axis(Input.get_connected_joypads()[0], settings.joy_throttle_axis)
+	if settings.joy_throttle_invert:
+		raw = -raw
+	if absf(raw - _last_throttle_axis) > 0.01:
+		_last_throttle_axis = raw
+		throttle = remap(raw, -1.0, 1.0, 0.0, 1.1)

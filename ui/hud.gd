@@ -21,6 +21,7 @@ const COL_FRIEND := Color(0.45, 0.75, 1.0, 0.95)
 var message: String = ""
 ## Set in a match: tickets, timer, kill feed, marker range, repair and results.
 var rules: MatchRules
+var _hit_player: AudioStreamPlayer
 var _feed: Array = []   # [text, expires_msec]
 
 func feed(text: String) -> void:
@@ -32,6 +33,14 @@ var _flash_until: int = 0
 
 ## Hit confirmation near the crosshair (player's rounds hit something).
 func show_hit() -> void:
+	if DisplayServer.get_name() != "headless":
+		if _hit_player == null:
+			_hit_player = AudioStreamPlayer.new()
+			_hit_player.stream = SoundBank.get_sound("hit")
+			_hit_player.volume_db = -6.0
+			_hit_player.max_polyphony = 3
+			add_child(_hit_player)
+		_hit_player.play()
 	_hit_until = Time.get_ticks_msec() + 250
 
 func show_kill(text: String) -> void:

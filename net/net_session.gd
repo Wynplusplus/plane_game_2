@@ -40,6 +40,20 @@ var _buffers: Dictionary = {}         # aircraft name -> Array of [time, state]
 var _server_time: float = 0.0
 var _clock_offset: float = 0.0        # server time - local time, smoothed
 var _has_clock := false
+# Replays: the authoritative side records the snapshots it sends anyway (10 Hz, with
+# damage) plus joins, events and ground kills; playback feeds them through the client path.
+const REPLAY_EVERY := 12
+const REPLAY_VERSION := 1
+var recording: bool = false
+var _rec_header: Array = []
+var _rec_frames: Array[PackedByteArray] = []
+var _rec_events: Array = []           # [time, kind, payload]
+var playback: Dictionary = {}         # loaded replay while playing
+var playback_time: float = 0.0
+var playback_speed: float = 1.0
+var playback_paused: bool = false
+var _pb_frame := 0
+var _pb_event := 0
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -177,7 +191,12 @@ func _spawn_replica(d: Dictionary) -> void:
 
 # ---- per tick ------------------------------------------------------------------------
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if not playback.is_empty():
+		_playback_step(delta)
+		return
+	if recording:
+		_record_tick()
 	if multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
 	_tick += 1
@@ -386,3 +405,123 @@ func _match_over(result: Dictionary, rows: Array) -> void:
 	rules.over = true
 	rules.result = result
 	rules.match_over.emit(result)
+
+# ---- replays -------------------------------------------------------------------------
+
+## Authoritative side (offline or server): start recording the battle.
+func start_recording() -> void:
+	recording = true
+	_rec_header = []
+	for a: Aircraft in battle.rules.pilots:
+		_rec_header.append(_describe(a))
+	_rec_frames.clear()
+	_rec_events.clear()
+	var rules: MatchRules = battle.rules
+	rules.event.connect(func(t): _rec_events.append([_rec_time(), "event", t]))
+	for u: GroundUnit in rules.ground_units:
+		var index := rules.ground_units.find(u)
+		u.destroyed.connect(func(_u, _a): _rec_events.append([_rec_time(), "ground", index]))
+
+func _rec_time() -> float:
+	return Engine.get_physics_frames() / 120.0
+
+func _record_tick() -> void:
+	if Engine.get_physics_frames() % REPLAY_EVERY != 0:
+		return
+	# Aircraft that joined since the start (network players) are announced once.
+	for a: Aircraft in battle.rules.pilots:
+		if not _rec_header.any(func(d): return d.name == String(a.name)) and not _rec_events.any(func(e): return e[1] == "add" and e[2].name == String(a.name)):
+			_rec_events.append([_rec_time(), "add", _describe(a)])
+	var snap := _build_snapshot(true)
+	snap[0] = _rec_time()
+	_rec_frames.append(var_to_bytes(snap))
+
+func save_replay(path := "") -> String:
+	if _rec_frames.is_empty():
+		return ""
+	DirAccess.make_dir_recursive_absolute("user://replays")
+	if path == "":
+		path = "user://replays/%s.replay" % Time.get_datetime_string_from_system().replace(":", "-")
+	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if f == null:
+		return ""
+	f.store_var({"version": REPLAY_VERSION, "header": _rec_header, "events": _rec_events,
+		"frames": _rec_frames, "map_seed": battle.world.seed_value})
+	f.close()
+	return path
+
+static func load_replay(path: String) -> Dictionary:
+	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if f == null:
+		return {}
+	var d = f.get_var()
+	f.close()
+	if not (d is Dictionary) or d.get("version", 0) != REPLAY_VERSION:
+		return {}
+	return d
+
+static func latest_replay() -> String:
+	var dir := DirAccess.open("user://replays")
+	if dir == null:
+		return ""
+	var files := Array(dir.get_files()).filter(func(f): return f.ends_with(".replay"))
+	if files.is_empty():
+		return ""
+	files.sort()
+	return "user://replays/" + files[files.size() - 1]
+
+## Viewer side: play a loaded replay through the client code path.
+func start_playback(data: Dictionary) -> void:
+	playback = data
+	_own_name = ""
+	for d: Dictionary in data.header:
+		_spawn_replica(d)
+	_pb_frame = 0
+	_pb_event = 0
+	var first: Array = bytes_to_var(data.frames[0])
+	playback_time = first[0]
+	_has_clock = false
+
+func playback_length() -> Vector2:
+	if not playback.has("_length"):
+		var a: Array = bytes_to_var(playback.frames[0])
+		var b: Array = bytes_to_var(playback.frames[playback.frames.size() - 1])
+		playback["_length"] = Vector2(a[0], b[0])
+	return playback["_length"]
+
+func _playback_step(delta: float) -> void:
+	if playback_paused:
+		return
+	playback_time += delta * playback_speed
+	# Hold at the end (no extrapolation past the last recorded frame).
+	var end_time := playback_length().y + INTERP_DELAY
+	if playback_time >= end_time:
+		if playback_time - delta * playback_speed < end_time:
+			battle.hud.flash("End of replay - Esc for the menu")
+		playback_time = end_time
+	var events: Array = playback.events
+	while _pb_event < events.size() and events[_pb_event][0] <= playback_time:
+		var e: Array = events[_pb_event]
+		match e[1]:
+			"event":
+				battle.hud.feed(e[2])
+			"ground":
+				_mark_ground_destroyed(e[2])
+			"add":
+				_spawn_replica(e[2])
+		_pb_event += 1
+	var frames: Array = playback.frames
+	while _pb_frame < frames.size():
+		var s: Array = bytes_to_var(frames[_pb_frame])
+		if s[0] > playback_time + INTERP_DELAY:
+			break
+		_snapshot_local(s)
+		_pb_frame += 1
+	_clock_offset = playback_time - _now()
+	_update_replicas()
+
+## The same handling as a received snapshot, with the playback clock as "now".
+func _snapshot_local(s: Array) -> void:
+	_snapshot(s)
+	_clock_offset = playback_time - _now()
+	_has_clock = true

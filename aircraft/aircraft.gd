@@ -219,6 +219,16 @@ func _build() -> void:
 	weapons.name = "Weapons"
 	weapons.setup(self, spec)
 	add_child(weapons)
+	# Effects and sound (not in headless runs).
+	if DisplayServer.get_name() != "headless":
+		var vapor := VaporTrails.new()
+		vapor.name = "Vapor"
+		vapor.aircraft = self
+		add_child(vapor)
+		var audio := AircraftAudio.new()
+		audio.name = "Audio"
+		audio.aircraft = self
+		add_child(audio)
 	gear = LandingGear.new()
 	gear.name = "Gear"
 	gear.setup(self, _gear_start_down)

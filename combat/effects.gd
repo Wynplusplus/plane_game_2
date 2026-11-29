@@ -58,6 +58,15 @@ static func make_fire() -> CPUParticles3D:
 
 ## A one-shot explosion: flash + debris smoke. Frees itself.
 static func spawn_explosion(parent: Node, at: Vector3, scale := 1.0) -> void:
+	if DisplayServer.get_name() != "headless":
+		var snd := AudioStreamPlayer3D.new()
+		snd.stream = SoundBank.get_sound("explosion")
+		snd.unit_size = 60.0 * scale
+		snd.max_distance = 6000.0
+		snd.position = at
+		snd.autoplay = true
+		snd.finished.connect(snd.queue_free)
+		parent.add_child(snd)
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.95

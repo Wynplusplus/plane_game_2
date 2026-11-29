@@ -5,7 +5,7 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **M8** multiplayer (ENet, server-authoritative, host/dedicated/join) · M7 menus (hangar, battle setup, settings, key bindings) · M6 bot battles (two teams, tickets, one life, land to repair, AI pilots) · M4
+Status: **M9** polish (synthesised sound, vapour/contrails, replays, gamepad/HOTAS) · M8 multiplayer (ENet, server-authoritative, host/dedicated/join) · M7 menus (hangar, battle setup, settings, key bindings) · M6 bot battles (two teams, tickets, one life, land to repair, AI pilots) · M4
 terrain map with airfields and AA · M3 guns and damage · M2 flight models: three flyable
 aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public top-speed figures, with a
 mouse-aim instructor. See `docs/plan.md` for the milestones.
@@ -33,6 +33,11 @@ Controls (mouse + keyboard, modelled on the reference game's common setup):
 - **G** landing gear · **B** wheel brakes (land on your airfield, stop and wait 15 s to
   repair, rearm and refuel)
 - **left mouse** guns · **Space** secondary weapons · **right mouse** zoom
+- **F9** save a replay (battles are also saved at the end) · replay viewer: **Tab** next
+  aircraft, **P** pause, **Shift/Ctrl** speed
+- Gamepad/HOTAS: left stick pitch/roll, triggers rudder, right stick aims, RB guns, LB
+  secondary, D-pad throttle, X flaps, Y gear, B brakes; curve, deadzone and an absolute
+  throttle axis in Settings
 - **N** instructor law: wt-mouse-aim port (default) / Contrail's own ("legacy")
 - **V** chase/cockpit · **M** mouse aim / direct · **1-3** aircraft · **T** target drone · **R** restart ·
   **F3** debug · **F8** save the last 15 s of flight to `recordings/` · **Esc** release mouse
@@ -46,6 +51,7 @@ Controls (mouse + keyboard, modelled on the reference game's common setup):
 | `combat/` | guns, projectiles, damage model, AA guns, effects |
 | `net/` | `NetSession`: ENet server-authoritative multiplayer |
 | `match/` | `MatchRules` (teams, tickets, one life, bounds, repair, result), `GroundUnit` |
+| `audio/` | `SoundBank` (synthesised sounds), `AircraftAudio` |
 | `ui/` | HUD (incl. tickets, kill feed, results) |
 | `world/` | `TerrainWorld` battle map, flat test world, shaders |
 | `scenes/` | runnable scenes |

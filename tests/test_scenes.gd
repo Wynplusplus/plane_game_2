@@ -16,6 +16,9 @@ func test_battle_scene_runs() -> void:
 	battle_script.config = {}
 	scene.free()
 
+static func _keys(action: String) -> Array:
+	return InputMap.action_get_events(action).filter(func(e): return e is InputEventKey).map(func(e): return OS.get_keycode_string(e.physical_keycode))
+
 func test_menu_and_bindings() -> void:
 	var settings = tree.root.get_node("Settings")
 	var menu: Control = load("res://scenes/menu.tscn").instantiate()
@@ -24,13 +27,31 @@ func test_menu_and_bindings() -> void:
 	var ev := InputEventKey.new()
 	ev.physical_keycode = KEY_I
 	settings.rebind("gear", ev)
-	check(Settings.event_text("gear") == "I", "rebind failed: %s" % Settings.event_text("gear"))
+	check(_keys("gear") == ["I"], "rebind failed: %s" % [_keys("gear")])
 	var saved: Dictionary = settings.bindings.duplicate(true)
 	settings.reset_bindings()
-	check(Settings.event_text("gear") == "G", "reset failed: %s" % Settings.event_text("gear"))
+	check(_keys("gear") == ["G"], "reset failed: %s" % [_keys("gear")])
 	# Re-applying saved bindings (as on the next start) restores the rebind.
 	settings.bindings = saved
 	settings.apply()
-	check(Settings.event_text("gear") == "I", "saved binding not applied")
+	check(_keys("gear") == ["I"], "saved binding not applied: %s" % [_keys("gear")])
 	settings.reset_bindings()
 	menu.free()
+
+func test_gamepad_defaults_and_curve() -> void:
+	var settings = tree.root.get_node("Settings")
+	var has_pad := InputMap.action_get_events("pitch_up").any(func(e): return e is InputEventJoypadMotion)
+	check(has_pad, "no gamepad axis on pitch_up")
+	check(InputMap.action_get_events("fire_primary").any(func(e): return e is InputEventJoypadButton), "no gamepad fire button")
+	check(is_equal_approx(PlayerController.curve(1.0), 1.0) and is_equal_approx(PlayerController.curve(-1.0), -1.0), "curve must keep full deflection")
+	check(PlayerController.curve(0.5) < 0.5 and PlayerController.curve(0.5) > 0.2, "curve not softening the centre: %.3f" % PlayerController.curve(0.5))
+	# Rebinding a key keeps the gamepad binding of the same action.
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_K
+	settings.rebind("fire_secondary", ev)
+	var events := InputMap.action_get_events("fire_secondary")
+	check(events.any(func(e): return e is InputEventKey and e.physical_keycode == KEY_K), "key rebind missing")
+	check(events.any(func(e): return e is InputEventJoypadButton), "gamepad binding lost on key rebind")
+	check(not events.any(func(e): return e is InputEventKey and e.physical_keycode == KEY_SPACE), "old key still bound")
+	settings.reset_bindings()
+	check(Settings.event_text("fire_secondary").begins_with("Space"), "reset failed: %s" % Settings.event_text("fire_secondary"))
