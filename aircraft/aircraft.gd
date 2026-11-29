@@ -114,7 +114,12 @@ func _physics_process(delta: float) -> void:
 	assist.instructor_enabled = pilot.mouse_aim
 	assist.aim_direction = pilot.aim_dir
 	assist.aim_active = pilot.aim_active
-	assist.ground_height = ground_height_func.call(global_position)
+	# Highest ground along the next few seconds of flight path (terrain ahead, not just below).
+	var ground := -INF
+	for t: float in [0.0, 1.0, 2.0, 3.0, 4.5]:
+		var at := global_position + Vector3(linear_velocity.x, 0.0, linear_velocity.z) * t
+		ground = maxf(ground, ground_height_func.call(at))
+	assist.ground_height = ground
 	assist.sideslip = sideslip_angle
 	control.set_control_input("pitch", pilot.pitch)
 	control.set_control_input("yaw", pilot.yaw)

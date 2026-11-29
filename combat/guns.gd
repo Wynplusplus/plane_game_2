@@ -22,6 +22,9 @@ const PRESETS := {
 	# M2 .50 (AN/M2): ~870 m/s, ~800 rpm, 45.8 g (A).
 	"m2_50": {"name": "M2 .50", "caliber": 12.7, "muzzle_velocity": 870.0, "rpm": 800.0,
 		"mass": 0.0458, "cd": 0.30, "damage": 14.0, "he": 0.0, "tracer_every": 5, "group": "mg"},
+	# Light AA (generic 20 mm flak): ~900 m/s, ~420 rpm effective, HE (C).
+	"light_aa": {"name": "20 mm flak", "caliber": 20.0, "muzzle_velocity": 900.0, "rpm": 420.0,
+		"mass": 0.12, "cd": 0.35, "damage": 16.0, "he": 22.0, "tracer_every": 2, "group": "aa"},
 }
 
 ## Drag constant k (1/m) at sea level for a preset.

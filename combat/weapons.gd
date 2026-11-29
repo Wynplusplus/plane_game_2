@@ -32,17 +32,30 @@ static func aim_dir_for(pos: Vector3, preset: Dictionary, distance: float) -> Ve
 	var target := Vector3(0.0, drop, -distance)
 	return (target - pos).normalized()
 
-## Where to point the nose to hit a target moving at constant velocity: the intercept point
-## of a round leaving at `muzzle_v` relative to the shooter (iterated time of flight with an
-## average-speed drag allowance). Drop is not added: the guns are harmonised for it.
-static func lead_point(shooter_pos: Vector3, shooter_vel: Vector3, target_pos: Vector3, target_vel: Vector3, muzzle_v: float) -> Vector3:
-	var t := shooter_pos.distance_to(target_pos) / muzzle_v
-	var aim := target_pos
-	for i in 4:
-		var rel := (target_pos + (target_vel - shooter_vel) * t) - shooter_pos
-		t = rel.length() / (muzzle_v * 0.85)
-		aim = shooter_pos + rel
+## Time of flight (s) of a round over `distance` with quadratic drag (flat-fire solution of
+## dv/dx = -k v): t = (exp(k d) - 1) / (k v0).
+static func flight_time(preset: Dictionary, distance: float) -> float:
+	var k := Guns.drag_k(preset)
+	return (exp(k * distance) - 1.0) / (k * float(preset.muzzle_velocity))
+
+## Aim point to hit a target moving at constant velocity: iterates the drag-correct time of
+## flight to the predicted position (relative to the shooter's motion). With `add_drop`
+## the gravity drop is added (AA); aircraft guns are already harmonised for it.
+static func intercept(shooter_pos: Vector3, shooter_vel: Vector3, target_pos: Vector3, target_vel: Vector3, preset: Dictionary, add_drop := false) -> Vector3:
+	var t := flight_time(preset, shooter_pos.distance_to(target_pos))
+	var rel := target_pos - shooter_pos
+	for i in 5:
+		rel = (target_pos + (target_vel - shooter_vel) * t) - shooter_pos
+		t = flight_time(preset, rel.length())
+	var aim := shooter_pos + rel
+	if add_drop:
+		aim.y += 0.5 * 9.81 * t * t
 	return aim
+
+## Lead for aircraft guns from a muzzle velocity alone (generic drag).
+static func lead_point(shooter_pos: Vector3, shooter_vel: Vector3, target_pos: Vector3, target_vel: Vector3, muzzle_v: float) -> Vector3:
+	var preset := {"muzzle_velocity": muzzle_v, "caliber": 12.7, "mass": 0.045, "cd": 0.3}
+	return intercept(shooter_pos, shooter_vel, target_pos, target_vel, preset)
 
 ## Muzzle velocity of the main armament (first gun), for lead calculation.
 func main_muzzle_velocity() -> float:

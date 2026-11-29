@@ -5,7 +5,7 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **M3** (guns, ballistics, damage) on top of **M2** – three flyable aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public
+Status: **M4** (terrain map, airfields, AA) · M3 guns and damage · M2 flight models – three flyable aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public
 top-speed figures, with a mouse-aim instructor over a flat test world. See `docs/plan.md` for the milestones.
 
 ## Run

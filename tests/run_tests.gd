@@ -32,6 +32,8 @@ func _run() -> void:
 			var started := Time.get_ticks_msec()
 			await case.call(name)
 			case.cleanup()
+			if case.checks == 0 and case.errors.is_empty():
+				case.errors.append("no checks ran (script error before the first check?)")
 			var ms := Time.get_ticks_msec() - started
 			if case.errors.is_empty():
 				passed += 1

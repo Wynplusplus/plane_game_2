@@ -1,5 +1,19 @@
 # Progress
 
+## 2026-11-29 · M4 world
+- `TerrainWorld`: 32 km map, seeded noise heightmap (257x257 grid) with sea to the north,
+  render mesh, HeightMapShape3D collision and `ground_height()` from the same grid and
+  triangle split (collision vs function: 0.001 m); height/slope shader (beach, fields,
+  forest, rock, snow); sea surface (solid); cumulus billboard layer; map bounds.
+- Two airfields (one per team) flattened into the terrain: runway with marks, hangars, four
+  light AA guns each (`AAGun`: target selection, drag-correct intercept with drop,
+  dispersion and per-burst aim error; 9 hits on a plane crossing at 700 m in 25 s).
+- `Weapons.flight_time()/intercept()`: drag-correct lead shared by AA and bots.
+- Instructor ground avoidance samples terrain 0-4.5 s ahead along the path (ridge
+  approached at 150 m AGL with a level aim: cleared by 103 m).
+- Test flight uses the terrain map (spawn over the team-0 airfield); `--flat` keeps the old
+  world. Test runner now fails tests that never reach a check (crashed tests passed silently).
+
 ## 2026-11-29 · M3 weapons & damage
 - `combat/guns.gd`: gun/ammo presets (Hispano 20 mm, Browning .303, MG 151/20, MG 17, M2 .50)
   from public figures; historical armament and ammunition in the aircraft data.

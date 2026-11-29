@@ -6,7 +6,7 @@ extends Node
 const SPAWN_ALT := 1500.0
 const SPAWN_SPEED := 110.0
 
-var world: FlatWorld
+var world: Node3D
 var aircraft: Aircraft
 var rig: MouseAimRig
 var controller: PlayerController
@@ -26,7 +26,11 @@ func _ready() -> void:
 		if arg.begins_with("--aircraft="):
 			id = arg.trim_prefix("--aircraft=")
 	spec = load_spec(id)
-	world = FlatWorld.new()
+	# Terrain battle map by default; --flat for the old flat test world.
+	if "--flat" in OS.get_cmdline_user_args():
+		world = FlatWorld.new()
+	else:
+		world = TerrainWorld.new()
 	add_child(world)
 	rig = MouseAimRig.new()
 	add_child(rig)
@@ -54,7 +58,13 @@ func _spawn() -> void:
 	aircraft.shot_down.connect(_on_player_down)
 	aircraft.crashed_into_ground.connect(_on_player_crash)
 	world.add_child(aircraft)
-	aircraft.start_in_air(Vector3(0, SPAWN_ALT, 0), Vector3.FORWARD, SPAWN_SPEED)
+	var start := Vector3(0, SPAWN_ALT, 0)
+	var heading := Vector3.FORWARD
+	if world is TerrainWorld:
+		var af: Dictionary = world.airfield_for_team(0)
+		start = af.center + Vector3(0, SPAWN_ALT, 0)
+		heading = Vector3(1, 0, 0)
+	aircraft.start_in_air(start, heading, SPAWN_SPEED)
 	aircraft.reset_physics_interpolation()
 	controller.attach(aircraft, rig)
 	recorder.aircraft = aircraft

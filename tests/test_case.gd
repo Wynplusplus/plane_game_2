@@ -4,6 +4,9 @@ extends RefCounted
 
 var tree: SceneTree
 var errors: Array[String] = []
+## Number of checks evaluated; a test that never reaches one (e.g. it crashed on a script
+## error) is reported as a failure by the runner.
+var checks: int = 0
 var log_lines: Array[String] = []
 var world: Node3D
 ## Instructor law for spawned aircraft ("chase" = wt-mouse-aim port, "legacy" = own law).
@@ -12,6 +15,7 @@ var law := "chase"
 const TICKS_PER_SECOND := 120
 
 func check(condition: bool, message: String) -> bool:
+	checks += 1
 	if not condition:
 		errors.append(message)
 	return condition
