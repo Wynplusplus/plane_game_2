@@ -208,7 +208,11 @@ func _autopilot(delta: float) -> Vector3:
 	# nose diagonally - with a bank, "sideways" for the rudder is partly "down" on screen.)
 	# Bank-to-turn only for big offsets, a sustained aim turn, or a persistent sideslip.
 	var up_body := Vector3.UP * basis
-	var level_error := atan2(-up_body.x, up_body.y) if absf(target.y) < 0.9 else 0.0
+	# Not in steep climbs/dives: rolling round a nose pointing nearly straight up or down
+	# does nothing for the aim and only disturbs it (recorded: 70 deg dive, slow roll from
+	# inverted, nose drifted 1.4 deg below the aim).
+	var nose_pitch := absf(asin(clampf((-basis.z).y, -1.0, 1.0)))
+	var level_error := atan2(-up_body.x, up_body.y) * (1.0 - smoothstep(deg_to_rad(45.0), deg_to_rad(65.0), nose_pitch))
 	var bank_weight := maxf(smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle), maxf(sustained, slip_weight))
 	var roll_error := lerpf(level_error, bank_error, bank_weight)
 	# The airframe answers more slowly at low speed: soften the pitch loop there.

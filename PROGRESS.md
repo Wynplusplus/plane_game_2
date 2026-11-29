@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-29 · No wings-levelling in steep dives
+- Recording: 70 deg dive with the aim nearly on the nose; the instructor slowly rolled from
+  inverted toward wings level and the nose drifted 1.4 deg below the aim. Levelling now
+  fades out between 45 and 65 deg of nose pitch. Fixture added.
+
 ## 2026-11-29 · Aileron reversal fixed in the flight model; roll about the flight path
 - New recordings (after the roll lead): still a ~3 deg drop at ~90 deg of bank. Traced:
   full aileron, aircraft rolling the other way at moderate AoA. Flight-model flaw: control

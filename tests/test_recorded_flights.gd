@@ -18,6 +18,10 @@ const CASES := [
 	# (control surfaces were modelled as angle of attack) and a fast body-axis roll-out
 	# turned AoA into 13 deg of sideslip (camber control model, stability-axis roll).
 	["steep_turn_rollout_2.csv", 3.3],
+	# 70 deg dive, aim nearly on the nose: the instructor slowly rolled the aircraft from
+	# inverted toward "wings level", which only disturbed the nose (no levelling in steep
+	# climbs/dives).
+	["steep_dive_roll.csv", 6.2],
 ]
 
 func test_reported_moments() -> void:
