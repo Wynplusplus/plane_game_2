@@ -5,12 +5,16 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **M4** (terrain map, airfields, AA) · M3 guns and damage · M2 flight models – three flyable aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public
-top-speed figures, with a mouse-aim instructor over a flat test world. See `docs/plan.md` for the milestones.
+Status: **M7** menus (hangar, battle setup, settings, key bindings) · M6 bot battles (two teams, tickets, one life, land to repair, AI pilots) · M4
+terrain map with airfields and AA · M3 guns and damage · M2 flight models: three flyable
+aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public top-speed figures, with a
+mouse-aim instructor. See `docs/plan.md` for the milestones.
 
 ## Run
 ```sh
-flatpak run org.godotengine.Godot --path .            # free flight
+flatpak run org.godotengine.Godot --path .            # menu → hangar → battle vs bots
+flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --aircraft=p51d --bots=6 --runway --skill=0.7
+flatpak run org.godotengine.Godot --path . res://scenes/test_flight.tscn   # free flight
 flatpak run org.godotengine.Godot --path . -e         # editor
 tools/test.sh [filter]                                # headless tests
 flatpak run org.godotengine.Godot --headless --path . --fixed-fps 120 -s res://tools/perf_report.gd
@@ -23,6 +27,8 @@ Controls (mouse + keyboard, modelled on the reference game's common setup):
   release the aim continues from the nose.
 - **Shift/Ctrl** throttle (above 100 % = WEP) · **mouse wheel** flaps down/up (combat,
   take-off, landing), **F** cycles flaps
+- **G** landing gear · **B** wheel brakes (land on your airfield, stop and wait 15 s to
+  repair, rearm and refuel)
 - **left mouse** guns · **Space** secondary weapons · **right mouse** zoom
 - **N** instructor law: wt-mouse-aim port (default) / Contrail's own ("legacy")
 - **V** chase/cockpit · **M** mouse aim / direct · **1-3** aircraft · **T** target drone · **R** restart ·
@@ -33,9 +39,11 @@ Controls (mouse + keyboard, modelled on the reference game's common setup):
 |---|---|
 | `addons/godot_aerodynamic_physics/` | addon v0.9.1, vendored unmodified (MIT) |
 | `aircraft/` | `Aircraft` (AeroBody3D built from an `AircraftSpec`), `LiftSurface3D`, `ParasiteDrag3D`, `PistonEngine3D`, `data/` aircraft specs |
-| `control/` | `PilotInput`, `InstructorAssist` (mouse-aim instructor, port of [wt-mouse-aim](https://github.com/cosistra/wt-mouse-aim), MIT), `LegacyInstructorAssist` (Contrail's own), `MouseAimRig`, `PlayerController`, `FlightRecorder` |
-| `ui/` | HUD |
-| `world/` | test world, ground shader |
+| `control/` | `PilotInput`, `InstructorAssist` (mouse-aim instructor, port of [wt-mouse-aim](https://github.com/cosistra/wt-mouse-aim), MIT), `LegacyInstructorAssist` (Contrail's own), `MouseAimRig`, `PlayerController`, `BotController` (AI pilot), `FlightRecorder` |
+| `combat/` | guns, projectiles, damage model, AA guns, effects |
+| `match/` | `MatchRules` (teams, tickets, one life, bounds, repair, result), `GroundUnit` |
+| `ui/` | HUD (incl. tickets, kill feed, results) |
+| `world/` | `TerrainWorld` battle map, flat test world, shaders |
 | `scenes/` | runnable scenes |
 | `tests/` | headless test runner and tests |
 

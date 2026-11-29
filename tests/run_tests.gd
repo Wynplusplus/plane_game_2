@@ -20,6 +20,11 @@ func _run() -> void:
 		if not (file.begins_with("test_") and file.ends_with(".gd")):
 			continue
 		var script: GDScript = load("res://tests/" + file)
+		if script == null or not script.can_instantiate():
+			if filter == "" or file.contains(filter):
+				failed.append(file.get_basename() + " (script failed to load)")
+				print("  FAIL %s: script failed to load" % file)
+			continue
 		for method: Dictionary in script.get_script_method_list():
 			var name: String = method.name
 			if not name.begins_with("test_"):

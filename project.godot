@@ -6,13 +6,14 @@ config_version=5
 
 config/name="Contrail"
 config/description="Realistic WWII air combat."
-run/main_scene="res://scenes/test_flight.tscn"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7")
 
 [autoload]
 
 AeroUnits="*res://addons/godot_aerodynamic_physics/core/singletons/aero_units.gd"
 Controls="*res://autoload/controls.gd"
+Settings="*res://autoload/settings.gd"
 
 [display]
 

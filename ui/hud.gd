@@ -19,6 +19,14 @@ const MARKER_RANGE := 2500.0
 const COL_ENEMY := Color(1.0, 0.35, 0.3, 0.95)
 const COL_FRIEND := Color(0.45, 0.75, 1.0, 0.95)
 var message: String = ""
+## Set in a match: tickets, timer, kill feed, marker range, repair and results.
+var rules: MatchRules
+var _feed: Array = []   # [text, expires_msec]
+
+func feed(text: String) -> void:
+	_feed.append([text, Time.get_ticks_msec() + 8000])
+	if _feed.size() > 6:
+		_feed.pop_front()
 var _flash_text: String = ""
 var _flash_until: int = 0
 
@@ -126,6 +134,8 @@ func _draw() -> void:
 	_draw_damage(Vector2(70, size.y - 170))
 	if show_debug:
 		_draw_debug()
+	if rules:
+		_draw_match()
 	if Time.get_ticks_msec() < _flash_until:
 		_text(Vector2(size.x * 0.5 - 90, 60), _flash_text, COL, 20)
 
@@ -136,7 +146,10 @@ func _draw_markers(own: Vector3) -> void:
 			continue
 		var at: Vector3 = other.get_global_transform_interpolated().origin
 		var dist := own.distance_to(at)
-		if dist > MARKER_RANGE:
+		if rules:
+			if not rules.marker_visible(aircraft, other):
+				continue
+		elif dist > MARKER_RANGE:
 			continue
 		var p = _project(at + Vector3(0, 3, 0))
 		if p == null:
@@ -146,6 +159,59 @@ func _draw_markers(own: Vector3) -> void:
 			col = Color(0.6, 0.6, 0.6, 0.8)
 		draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), col, false, 1.5)
 		_text(p + Vector2(-30, -12), "%s %.1f km" % [other.spec.display_name, dist / 1000.0], col, 13)
+
+func _draw_match() -> void:
+	var w := get_viewport_rect().size.x
+	# Ticket bars (own team left, blue) and the clock.
+	var own := aircraft.team
+	var bar := 220.0
+	for k in 2:
+		var team: int = own if k == 0 else 1 - own
+		var frac: float = rules.tickets[team] / float(MatchRules.TICKETS)
+		var x := w * 0.5 - 40.0 - bar if k == 0 else w * 0.5 + 40.0
+		var col := COL_FRIEND if k == 0 else COL_ENEMY
+		draw_rect(Rect2(x, 14, bar, 12), Color(0, 0, 0, 0.35))
+		var fill := bar * frac
+		draw_rect(Rect2(x + (bar - fill if k == 0 else 0.0), 14, fill, 12), col)
+		_text(Vector2(x + (bar - 70 if k == 0 else 4), 44), "%d  x%d" % [rules.tickets[team], rules.alive_count(team)], col, 14)
+	var t := maxf(rules.time_left, 0.0)
+	_text(Vector2(w * 0.5 - 22, 26), "%02d:%02d" % [int(t) / 60, int(t) % 60], COL, 16)
+	# Kill feed, top right.
+	var now := Time.get_ticks_msec()
+	var y := 70.0
+	for e: Array in _feed:
+		if now < e[1]:
+			_text(Vector2(w - 360, y), e[0], COL, 15)
+			y += 20.0
+	var rp := rules.repair_progress(aircraft)
+	if rp >= 0.0:
+		_text(Vector2(w * 0.5 - 90, get_viewport_rect().size.y * 0.7), "Repairing / rearming %d%%" % roundi(rp * 100.0), COL, 20)
+	var oob := rules.out_of_bounds_time(aircraft)
+	if oob > 0.0:
+		_text(Vector2(w * 0.5 - 170, get_viewport_rect().size.y * 0.36), "RETURN TO THE BATTLE AREA  %d" % ceili(MatchRules.OUT_OF_BOUNDS_LIMIT - oob), COL_WARN, 22)
+	if rules.over:
+		_draw_results()
+
+func _draw_results() -> void:
+	var r := rules.result
+	var vp := get_viewport_rect().size
+	var box := Rect2(vp.x * 0.5 - 260, vp.y * 0.5 - 170, 520, 340)
+	draw_rect(box, Color(0.05, 0.07, 0.1, 0.85))
+	var title := "DRAW"
+	if r.winner == aircraft.team:
+		title = "VICTORY"
+	elif r.winner >= 0:
+		title = "DEFEAT"
+	_text(box.position + Vector2(24, 44), "%s  (%s)" % [title, r.reason], COL_WARN if title == "DEFEAT" else COL_NOSE, 26)
+	var y := box.position.y + 84.0
+	_text(Vector2(box.position.x + 24, y), "Pilot                 Kills  Ground  Score", COL, 15)
+	var rows: Array = rules.pilots.values()
+	rows.sort_custom(func(a, b): return a.score > b.score)
+	for p: Dictionary in rows.slice(0, 10):
+		y += 22.0
+		var col := COL_FRIEND if p.team == aircraft.team else COL_ENEMY
+		_text(Vector2(box.position.x + 24, y), "%-20s  %5d  %6d  %5d%s" % [p.name, p.kills, p.ground_kills, p.score, "" if p.alive else "  †"], col, 15)
+	_text(Vector2(box.position.x + 24, box.end.y - 16), "R: new battle    Esc: menu", COL, 14)
 
 ## Top-view damage schematic: green -> yellow -> red, black = lost.
 func _draw_damage(c: Vector2) -> void:

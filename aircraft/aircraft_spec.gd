@@ -92,6 +92,11 @@ extends Resource
 @export var alpha_limit_deg: float = 13.0
 @export var tuned_airspeed: float = 110.0
 
+@export_group("Landing gear")
+## Main wheel track (m) and the main wheels' z (ahead of the CG = negative).
+@export var main_gear_track: float = 1.9
+@export var main_gear_z: float = -0.7
+
 @export_group("Weapons")
 ## Guns: [preset id (Guns.PRESETS), local position, rounds].
 @export var guns: Array = []

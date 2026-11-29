@@ -18,6 +18,8 @@ var roll: float = 0.0
 ## 0..1 normal range, up to 1.1 = war emergency power.
 var throttle: float = 1.0
 var flaps: float = 0.0
+var gear_down: bool = false
+var brake: float = 0.0
 var fire_primary: bool = false
 var fire_secondary: bool = false
 
@@ -30,5 +32,7 @@ func copy_from(other: PilotInput) -> void:
 	roll = other.roll
 	throttle = other.throttle
 	flaps = other.flaps
+	gear_down = other.gear_down
+	brake = other.brake
 	fire_primary = other.fire_primary
 	fire_secondary = other.fire_secondary

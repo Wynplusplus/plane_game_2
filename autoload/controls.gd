@@ -12,6 +12,8 @@ const KEYS := {
 	"throttle_up": [KEY_SHIFT],
 	"throttle_down": [KEY_CTRL],
 	"flaps_cycle": [KEY_F],
+	"gear": [KEY_G],
+	"brake": [KEY_B],
 	"free_look": [KEY_C],
 	"camera_next": [KEY_V],
 	"control_mode": [KEY_M],
@@ -32,14 +34,22 @@ const MOUSE_BUTTONS := {
 }
 
 func _init() -> void:
+	register_defaults(false)
+
+## Registers the default events; with `reset`, existing events are replaced first.
+func register_defaults(reset: bool) -> void:
 	for action: String in KEYS:
 		_ensure(action)
+		if reset:
+			InputMap.action_erase_events(action)
 		for key: Key in KEYS[action]:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
 	for action: String in MOUSE_BUTTONS:
 		_ensure(action)
+		if reset:
+			InputMap.action_erase_events(action)
 		for button: MouseButton in MOUSE_BUTTONS[action]:
 			var ev := InputEventMouseButton.new()
 			ev.button_index = button

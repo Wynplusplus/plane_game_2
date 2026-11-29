@@ -66,6 +66,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		flap_step = mini(flap_step + 1, FLAP_STEPS.size() - 1)
 	elif event.is_action_pressed("flaps_up"):
 		flap_step = maxi(flap_step - 1, 0)
+	elif event.is_action_pressed("gear") and aircraft:
+		aircraft.pilot.gear_down = not aircraft.pilot.gear_down
 	elif event.is_action_pressed("flaps_cycle"):
 		flap_step = (flap_step + 1) % FLAP_STEPS.size()
 
@@ -109,5 +111,6 @@ func _physics_process(delta: float) -> void:
 	p.yaw = key_yaw
 	p.throttle = throttle
 	p.flaps = flaps
+	p.brake = 1.0 if Input.is_action_pressed("brake") else 0.0
 	p.fire_primary = Input.is_action_pressed("fire_primary") or demo_fire
 	p.fire_secondary = Input.is_action_pressed("fire_secondary")

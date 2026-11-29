@@ -25,10 +25,17 @@ const ZOOM_FOV := 38.0
 const VIEW_FOLLOW_RATE := 18.0
 var _view_q := Quaternion.IDENTITY
 var snap_view: bool = false
+var invert_y: bool = false
+var base_fov: float = FOV
 
 func _ready() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	if settings:
+		sensitivity *= settings.mouse_sensitivity
+		invert_y = settings.invert_y
+		base_fov = settings.fov
 	camera = Camera3D.new()
-	camera.fov = FOV
+	camera.fov = base_fov
 	camera.near = 0.2
 	camera.far = 40000.0
 	# Placed every rendered frame from the aircraft's interpolated transform already.
@@ -45,6 +52,8 @@ func aim_direction() -> Vector3:
 	return -aim_basis.z
 
 func apply_mouse(relative: Vector2) -> void:
+	if invert_y:
+		relative.y = -relative.y
 	if free_look:
 		look_offset -= relative * sensitivity
 		look_offset.y = clampf(look_offset.y, -1.4, 1.4)
@@ -55,7 +64,7 @@ func apply_mouse(relative: Vector2) -> void:
 func _process(delta: float) -> void:
 	free_look = Input.is_action_pressed("free_look") or keys_free_look
 	zoomed = Input.is_action_pressed("zoom")
-	camera.fov = lerpf(camera.fov, ZOOM_FOV if zoomed else FOV, minf(1.0, delta * 10.0))
+	camera.fov = lerpf(camera.fov, ZOOM_FOV * base_fov / FOV if zoomed else base_fov, minf(1.0, delta * 10.0))
 	if not free_look:
 		look_offset = look_offset.lerp(Vector2.ZERO, minf(1.0, delta * 6.0))
 	_relevel(delta)

@@ -1,0 +1,317 @@
+extends Control
+## Main menu: hangar (aircraft select with a turning 3D preview and a data card), battle
+## setup, settings and key bindings. Built in code, original look: dark slate panels with
+## a contrail-white accent.
+
+const AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d"]
+const ACCENT := Color(0.86, 0.92, 0.98)
+const PANEL := Color(0.07, 0.09, 0.12, 0.88)
+const REBINDABLE := [
+	["pitch_up", "Pitch up"], ["pitch_down", "Pitch down"], ["roll_left", "Roll left"],
+	["roll_right", "Roll right"], ["yaw_left", "Yaw left"], ["yaw_right", "Yaw right"],
+	["throttle_up", "Throttle up"], ["throttle_down", "Throttle down"],
+	["fire_primary", "Fire guns"], ["fire_secondary", "Secondary weapons"],
+	["flaps_cycle", "Flaps (cycle)"], ["gear", "Landing gear"], ["brake", "Wheel brakes"],
+	["zoom", "Zoom"], ["free_look", "Free look"], ["camera_next", "Camera view"],
+	["control_mode", "Mouse aim / direct"],
+]
+
+var _pages: Dictionary = {}
+var _selected := "spitfire_mk5"
+var _card: RichTextLabel
+var _preview_root: Node3D
+var _preview_model: Node3D
+var _waiting_action := ""
+var _bind_buttons: Dictionary = {}
+var _settings: Node
+
+func _ready() -> void:
+	_settings = get_node("/root/Settings")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_selected = _settings.battle.aircraft
+	_build_background()
+	var title := _label("CONTRAIL", 54)
+	title.position = Vector2(48, 30)
+	add_child(title)
+	var sub := _label("air combat 1941-45", 18)
+	sub.modulate = Color(1, 1, 1, 0.6)
+	sub.position = Vector2(52, 98)
+	add_child(sub)
+	_pages.main = _main_page()
+	_pages.hangar = _hangar_page()
+	_pages.settings = _settings_page()
+	_pages.bindings = _bindings_page()
+	for p in _pages.values():
+		add_child(p)
+	_show("main")
+	if "--menu-shot" in OS.get_cmdline_user_args():
+		_show("hangar")
+
+func _process(delta: float) -> void:
+	if _preview_model:
+		_preview_model.rotate_y(delta * 0.4)
+
+# ---- layout helpers ------------------------------------------------------------------
+
+func _label(text: String, size_px := 18) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size_px)
+	l.add_theme_color_override("font_color", ACCENT)
+	return l
+
+func _button(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(260, 44)
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(cb)
+	return b
+
+func _panel(rect: Rect2) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PANEL
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(18)
+	p.add_theme_stylebox_override("panel", sb)
+	p.position = rect.position
+	p.size = rect.size
+	return p
+
+func _show(page: String) -> void:
+	for k: String in _pages:
+		_pages[k].visible = k == page
+	if _preview_root:
+		_preview_root.get_parent().get_parent().visible = page == "hangar"
+
+func _build_background() -> void:
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.16, 0.24, 0.34)
+	add_child(bg)
+	var grad := TextureRect.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0.42, 0.56, 0.72))
+	g.set_color(1, Color(0.08, 0.1, 0.14))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	grad.texture = tex
+	grad.stretch_mode = TextureRect.STRETCH_SCALE
+	grad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(grad)
+
+# ---- pages ---------------------------------------------------------------------------
+
+func _main_page() -> Control:
+	var box := VBoxContainer.new()
+	box.position = Vector2(56, 180)
+	box.add_theme_constant_override("separation", 12)
+	box.add_child(_button("Hangar / Battle", func(): _show("hangar")))
+	box.add_child(_button("Free flight", _free_flight))
+	box.add_child(_button("Settings", func(): _show("settings")))
+	box.add_child(_button("Key bindings", func(): _show("bindings")))
+	box.add_child(_button("Quit", func(): get_tree().quit()))
+	return box
+
+func _hangar_page() -> Control:
+	var page := Control.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Aircraft list.
+	var list := VBoxContainer.new()
+	list.position = Vector2(56, 180)
+	list.add_theme_constant_override("separation", 8)
+	for id: String in AIRCRAFT:
+		var spec := _spec(id)
+		list.add_child(_button(spec.display_name, func(): _select(id)))
+	list.add_child(Control.new())
+	list.add_child(_button("Back", func(): _show("main")))
+	page.add_child(list)
+	# 3D preview.
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.position = Vector2(340, 150)
+	svc.size = Vector2(560, 380)
+	var sv := SubViewport.new()
+	sv.own_world_3d = true
+	sv.transparent_bg = true
+	svc.add_child(sv)
+	_preview_root = Node3D.new()
+	sv.add_child(_preview_root)
+	var cam := Camera3D.new()
+	cam.transform = Transform3D(Basis.looking_at(Vector3(0, -4.0, -14.0)), Vector3(0, 4.0, 14.0))
+	cam.fov = 45.0
+	_preview_root.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, 30, 0)
+	_preview_root.add_child(sun)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_CLEAR_COLOR
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.55, 0.6, 0.7)
+	env.environment = e
+	_preview_root.add_child(env)
+	add_child(svc)
+	# Data card + battle setup.
+	var right := _panel(Rect2(920, 150, 330, 520))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	_card = RichTextLabel.new()
+	_card.bbcode_enabled = true
+	_card.fit_content = true
+	_card.custom_minimum_size = Vector2(290, 180)
+	_card.add_theme_color_override("default_color", ACCENT)
+	col.add_child(_card)
+	col.add_child(_label("Enemy aircraft", 15))
+	var enemy := OptionButton.new()
+	enemy.add_item("Automatic")
+	for id: String in AIRCRAFT:
+		enemy.add_item(_spec(id).display_name)
+	enemy.selected = 0 if _settings.battle.enemy_aircraft == "" else AIRCRAFT.find(_settings.battle.enemy_aircraft) + 1
+	enemy.item_selected.connect(func(i): _settings.battle.enemy_aircraft = "" if i == 0 else AIRCRAFT[i - 1])
+	col.add_child(enemy)
+	col.add_child(_slider_row("Aircraft per team", 1, 8, 1, _settings.battle.bots, func(v): _settings.battle.bots = int(v)))
+	col.add_child(_slider_row("Bot skill", 0.1, 1.0, 0.05, _settings.battle.skill, func(v): _settings.battle.skill = v))
+	var runway := CheckBox.new()
+	runway.text = "Start on the runway"
+	runway.button_pressed = _settings.battle.runway_start
+	runway.toggled.connect(func(on): _settings.battle.runway_start = on)
+	col.add_child(runway)
+	var go := _button("To battle", _start_battle)
+	col.add_child(go)
+	right.add_child(col)
+	page.add_child(right)
+	page.visibility_changed.connect(func(): svc.visible = page.visible)
+	_select(_selected)
+	return page
+
+static func _fmt(v: float, step: float) -> String:
+	return str(roundi(v)) if step >= 1.0 else str(snappedf(v, step))
+
+func _slider_row(text: String, lo: float, hi: float, step: float, value: float, cb: Callable) -> Control:
+	var row := VBoxContainer.new()
+	var l := _label("%s: %s" % [text, _fmt(value, step)], 15)
+	row.add_child(l)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.custom_minimum_size = Vector2(280, 20)
+	s.value_changed.connect(func(v):
+		l.text = "%s: %s" % [text, _fmt(v, step)]
+		cb.call(v))
+	row.add_child(s)
+	return row
+
+func _settings_page() -> Control:
+	var p := _panel(Rect2(340, 150, 520, 460))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	col.add_child(_slider_row("Mouse sensitivity", 0.3, 3.0, 0.05, _settings.mouse_sensitivity, func(v): _settings.mouse_sensitivity = v))
+	col.add_child(_slider_row("Field of view", 55.0, 90.0, 1.0, _settings.fov, func(v): _settings.fov = v))
+	col.add_child(_slider_row("Volume", 0.0, 1.0, 0.05, _settings.master_volume, func(v): _settings.master_volume = v))
+	for item: Array in [["Invert mouse Y", "invert_y"], ["Fullscreen", "fullscreen"], ["Shadows", "shadows"], ["Clouds", "clouds"]]:
+		var c := CheckBox.new()
+		c.text = item[0]
+		var key: String = item[1]
+		c.button_pressed = _settings.get(key)
+		c.toggled.connect(func(on): _settings.set(key, on))
+		col.add_child(c)
+	col.add_child(_button("Apply and back", func():
+		_settings.apply()
+		_settings.save_settings()
+		_show("main")))
+	p.add_child(col)
+	return p
+
+func _bindings_page() -> Control:
+	var p := _panel(Rect2(340, 130, 600, 560))
+	var outer := VBoxContainer.new()
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(560, 440)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	for item: Array in REBINDABLE:
+		var action: String = item[0]
+		grid.add_child(_label(item[1], 16))
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(220, 30)
+		b.pressed.connect(func(): _begin_rebind(action))
+		_bind_buttons[action] = b
+		grid.add_child(b)
+	scroll.add_child(grid)
+	outer.add_child(scroll)
+	var row := HBoxContainer.new()
+	row.add_child(_button("Reset to defaults", func():
+		_settings.reset_bindings()
+		_refresh_bindings()))
+	row.add_child(_button("Save and back", func():
+		_settings.save_settings()
+		_show("main")))
+	outer.add_child(row)
+	p.add_child(outer)
+	_refresh_bindings()
+	return p
+
+func _refresh_bindings() -> void:
+	for action: String in _bind_buttons:
+		_bind_buttons[action].text = "press a key..." if action == _waiting_action else _settings.event_text(action)
+
+func _begin_rebind(action: String) -> void:
+	_waiting_action = action
+	_refresh_bindings()
+
+func _input(event: InputEvent) -> void:
+	if _waiting_action == "":
+		return
+	var ok: bool = (event is InputEventKey and event.pressed) or (event is InputEventMouseButton and event.pressed) or (event is InputEventJoypadButton and event.pressed)
+	if not ok:
+		return
+	if event is InputEventKey and event.physical_keycode == KEY_ESCAPE:
+		_waiting_action = ""
+	else:
+		_settings.rebind(_waiting_action, event)
+		_waiting_action = ""
+	_refresh_bindings()
+	get_viewport().set_input_as_handled()
+
+# ---- actions -------------------------------------------------------------------------
+
+static func _spec(id: String) -> AircraftSpec:
+	return load("res://aircraft/data/%s.gd" % id).make()
+
+func _select(id: String) -> void:
+	_selected = id
+	_settings.battle.aircraft = id
+	var s := _spec(id)
+	if _preview_model:
+		_preview_model.queue_free()
+	_preview_model = ModelBuilder.build(s)
+	_preview_root.add_child(_preview_model)
+	var guns := {}
+	for g: Array in s.guns:
+		var name_: String = Guns.get_preset(g[0]).name
+		guns[name_] = guns.get(name_, 0) + 1
+	var gun_text := ", ".join(guns.keys().map(func(k): return "%d x %s" % [guns[k], k]))
+	var mil_hp := 0.0
+	for pt in s.power_mil:
+		mil_hp = maxf(mil_hp, pt.y)
+	_card.text = "[font_size=24][b]%s[/b][/font_size]\n\nTop speed  %d km/h at %d m\nClimb  %.1f m/s\nMass  %d kg   Span  %.1f m\nPower  ~%d hp\nArmament  %s\nG limit  %.0f" % [
+		s.display_name, roundi(s.ref_top_speed_kmh), roundi(s.ref_top_speed_alt_m), s.ref_climb_ms,
+		roundi(s.mass), s.wingspan, roundi(mil_hp), gun_text, s.g_limit]
+
+func _start_battle() -> void:
+	_settings.save_settings()
+	var battle := load("res://scenes/battle.gd")
+	battle.config = _settings.battle.duplicate()
+	get_tree().change_scene_to_file("res://scenes/battle.tscn")
+
+func _free_flight() -> void:
+	get_tree().change_scene_to_file("res://scenes/test_flight.tscn")

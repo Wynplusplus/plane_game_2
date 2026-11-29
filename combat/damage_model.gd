@@ -108,7 +108,7 @@ func _apply_effects() -> void:
 	aircraft.engine.power_scale = 0.0 if e <= 0.0 else 0.35 + 0.65 * e
 	if e <= 0.0:
 		aircraft.engine.running = false
-	aircraft.fuselage_drag.extra_cda = 0.05 * (1.0 - fraction("fuselage"))
+
 
 ## Holes cost lift and add drag; a section at 0 hp is gone.
 static func _section_effect(s: LiftSurface3D, f: float) -> void:

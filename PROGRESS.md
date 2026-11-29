@@ -1,5 +1,44 @@
 # Progress
 
+## 2026-11-29 · M7 menus
+- Main menu (`scenes/menu.tscn`, now the main scene): hangar with a turning 3D preview of
+  the selected aircraft and a data card (reference performance, armament), battle setup
+  (enemy aircraft, aircraft per team, bot skill, runway start), free flight, settings
+  (mouse sensitivity, invert Y, FOV, volume, fullscreen, shadows, clouds) and key
+  bindings (rebind, reset to defaults).
+- `Settings` autoload persists everything to `user://settings.cfg` and applies bindings on
+  start; the rig, world and battle read from it.
+- Battle results: R starts a new battle, Esc returns to the menu.
+- Test runner now fails test files that don't load (they were skipped silently).
+
+## 2026-11-29 · M6 bots
+- `BotController`: flies only through `PilotInput` (aim direction, throttle, trigger).
+  Attack with a drag-correct intercept plus a look-ahead on the rotating lead (the
+  instructor lags it in a turning fight); fires when the stream passes within about a
+  wingspan; WEP when it can't close, throttle back when overshooting or overspeeding.
+  Defensive break across the attacker's line of fire in a horizontal frame (the body axes
+  roll with the aircraft and made it barrel-roll), limited in time so it turns back to
+  fight. Extend when slow, patrol toward the front, battle-area guard.
+- Ground guard: dive floor from the pull-out radius plus roll-out time; when the flight
+  path itself is too steep, pull out straight ahead (aiming far off the nose confused the
+  instructor and led to inverted dives into the ground).
+- Tests: safe patrol, shoots down a straight flyer, 5 g break when attacked (91 deg in 4 s),
+  a 1v1 bot duel ends with a kill and no undamaged crash.
+
+## 2026-11-29 · M5 match rules
+- `MatchRules`: two teams, one life, 1000 tickets each (aircraft −100, ground unit −50),
+  25 min, enemy markers within 2 km, battle-area bounds (10 s outside = lost), land on
+  the own airfield, stop and wait 15 s to repair, rearm and refuel; kill feed and result
+  (tickets, no aircraft left, or time). End conditions wait until both teams have pilots.
+- `GroundUnit` targets (truck, tank, pillbox) on both sides of the front.
+- `LandingGear`: retractable tail-wheel gear from the addon body's VehicleWheel3D wheels,
+  tail-wheel steering from the rudder command, brakes, gear drag; `start_on_ground()`
+  (sits 15 deg nose-up, takes off in 11 s). Rear fuselage hit zone tapered so the tail
+  wheel, not the fuselage box, carries the tail.
+- `scenes/battle.tscn` (now the main scene): player + allied bots vs enemy bots, air or
+  runway start; HUD ticket bars, clock, kill feed, repair progress, out-of-bounds warning,
+  results table.
+
 ## 2026-11-29 · M4 world
 - `TerrainWorld`: 32 km map, seeded noise heightmap (257x257 grid) with sea to the north,
   render mesh, HeightMapShape3D collision and `ground_height()` from the same grid and

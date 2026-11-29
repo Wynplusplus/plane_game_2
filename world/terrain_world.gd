@@ -44,7 +44,13 @@ func _ready() -> void:
 	_build_water()
 	for af in airfields:
 		_build_airfield(af)
-	_build_clouds()
+	var settings := get_node_or_null("/root/Settings")
+	if settings == null or settings.clouds:
+		_build_clouds()
+	if settings and not settings.shadows:
+		for c in get_children():
+			if c is DirectionalLight3D:
+				c.shadow_enabled = false
 	var proj := ProjectileSystem.new()
 	proj.name = "Projectiles"
 	add_child(proj)

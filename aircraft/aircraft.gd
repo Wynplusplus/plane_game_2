@@ -18,9 +18,13 @@ var visual: Node3D
 var _prop_visual: Node3D
 var weapons: Weapons
 var damage: DamageModel
+var gear: LandingGear
+## Fuel (0..1 of the tank); burned at a rate proportional to power.
+var fuel: float = 1.0
 ## Set when the aircraft is shot down (or crashes): pilot input is ignored from then on.
 var destroyed: bool = false
 var crashed: bool = false
+var _gear_start_down := false
 var _pre_contact_velocity := Vector3.ZERO
 
 ## Destroyed (shot down) and crashed (hit the ground) notifications for the game rules.
@@ -32,10 +36,11 @@ var ground_height_func: Callable = func(_pos: Vector3) -> float: return 0.0
 ## Felt load factor along the aircraft's up axis, smoothed.
 var g_load: float = 1.0
 
-static func create(aircraft_spec: AircraftSpec, instructor_law := "chase") -> Aircraft:
+static func create(aircraft_spec: AircraftSpec, instructor_law := "chase", gear_down := false) -> Aircraft:
 	var aircraft := Aircraft.new()
 	aircraft.spec = aircraft_spec
 	aircraft.law = instructor_law
+	aircraft._gear_start_down = gear_down
 	aircraft._build()
 	return aircraft
 
@@ -57,6 +62,23 @@ func set_law(new_law: String) -> void:
 func ias() -> float:
 	return air_speed * sqrt(air_density / 1.225)
 
+## Places the aircraft at rest on a runway (gear down, engine running, brakes off).
+func start_on_ground(pos: Vector3, heading_dir: Vector3) -> void:
+	var fwd := Vector3(heading_dir.x, 0.0, heading_dir.z).normalized()
+	# Sit on the wheels: main gear on the ground, tail wheel down.
+	var b := Basis.looking_at(fwd, Vector3.UP).rotated(Vector3.UP.cross(fwd).normalized(), deg_to_rad(-10.0))
+	var lift := spec.fuselage_radius * spec.fuselage_height_ratio + 0.85 + LandingGear.WHEEL_RADIUS + 0.05
+	global_transform = Transform3D(b, pos + Vector3(0, lift, 0))
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	pilot.aim_dir = fwd
+	pilot.throttle = 0.0
+	pilot.gear_down = true
+	pilot.brake = 1.0  # parked; idle power would creep forward
+	gear.set_down(true)
+	uncommitted_last_linear_velocity = Vector3.ZERO
+	g_load = 1.0
+
 ## Places the aircraft in flight. Call after it has been added to the tree.
 func start_in_air(pos: Vector3, heading_dir: Vector3, speed: float) -> void:
 	var fwd := Vector3(heading_dir.x, 0.0, heading_dir.z).normalized()
@@ -65,6 +87,8 @@ func start_in_air(pos: Vector3, heading_dir: Vector3, speed: float) -> void:
 	angular_velocity = Vector3.ZERO
 	pilot.aim_dir = fwd
 	pilot.throttle = 1.0
+	pilot.gear_down = false
+	gear.set_down(false)
 	uncommitted_last_linear_velocity = linear_velocity
 	g_load = 1.0
 
@@ -128,6 +152,9 @@ func _physics_process(delta: float) -> void:
 	control.set_control_input("throttle", minf(pilot.throttle, 1.0))
 	control.set_control_input("boost", clampf((pilot.throttle - 1.0) / 0.1, 0.0, 1.0))
 	control.set_control_input("flaps", pilot.flaps)
+	gear.set_down(pilot.gear_down)
+	gear.brake = pilot.brake
+	fuselage_drag.extra_cda = 0.05 * (1.0 - damage.fraction("fuselage")) + gear.drag_area()
 	var felt := (linear_acceleration - current_gravity).dot(global_basis.y) / 9.81
 	if is_finite(felt):
 		g_load = lerpf(g_load, felt, 0.15)
@@ -183,6 +210,10 @@ func _build() -> void:
 	weapons.name = "Weapons"
 	weapons.setup(self, spec)
 	add_child(weapons)
+	gear = LandingGear.new()
+	gear.name = "Gear"
+	gear.setup(self, _gear_start_down)
+	add_child(gear)
 	body_entered.connect(_on_body_entered)
 
 func _make_control_config() -> AeroControlConfig:
@@ -296,8 +327,12 @@ func _build_collision() -> void:
 	_zone("engine", Vector3(2.0 * r, 2.0 * hr, 1.8), Vector3(0, 0, spec.engine_z + 0.6))
 	_zone("fuel", Vector3(2.0 * r, 2.0 * hr, maxf(0.6, spec.canopy_z - 0.45 - (spec.engine_z + 1.5))), Vector3(0, 0, (spec.engine_z + 1.5 + spec.canopy_z - 0.45) * 0.5))
 	_zone("pilot", Vector3(0.6, 0.8, 0.9), Vector3(0, 0.45, spec.canopy_z))
+	# Rear fuselage tapers: a full-size forward half and a slimmer, higher aft half (so the
+	# tail wheel, not the fuselage, carries the tail on the ground).
 	var rear_start := spec.canopy_z + 0.45
-	_zone("fuselage", Vector3(2.0 * r * 0.85, 2.0 * hr * 0.9, tail_z - rear_start), Vector3(0, 0.1, (rear_start + tail_z) * 0.5))
+	var mid := (rear_start + tail_z) * 0.5
+	_zone("fuselage", Vector3(2.0 * r * 0.85, 2.0 * hr * 0.9, mid - rear_start), Vector3(0, 0.1, (rear_start + mid) * 0.5))
+	_zone("fuselage", Vector3(2.0 * r * 0.55, hr * 0.8, tail_z - mid), Vector3(0, 0.3, (mid + tail_z) * 0.5))
 	for part: String in ["wing_l_in", "wing_l_out", "wing_r_in", "wing_r_out"]:
 		var s: LiftSurface3D = surfaces[part]
 		_zone(part, Vector3(s.wing_config.span, 0.3, s.wing_config.chord), s.position)
