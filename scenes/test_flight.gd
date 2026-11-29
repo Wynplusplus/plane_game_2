@@ -1,6 +1,6 @@
 extends Node
 ## Free flight test: one aircraft in the air over flat ground.
-## 1-3 pick the aircraft, R resets (repaired, rearmed), T spawns a target drone 600 m
+## 1-9 pick the aircraft, R resets (repaired, rearmed), T spawns a target drone 600 m
 ## ahead, M toggles mouse aim / direct, V toggles camera, F3 debug.
 
 const SPAWN_ALT := 1500.0
@@ -15,13 +15,11 @@ var spec: AircraftSpec
 var recorder: FlightRecorder
 var targets: Array[Aircraft] = []
 
-const AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d"]
-
 static func load_spec(id: String) -> AircraftSpec:
-	return load("res://aircraft/data/%s.gd" % id).make()
+	return Content.aircraft(id)
 
 func _ready() -> void:
-	var id: String = AIRCRAFT[0]
+	var id: String = Content.aircraft_ids()[0]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--aircraft="):
 			id = arg.trim_prefix("--aircraft=")
@@ -30,7 +28,11 @@ func _ready() -> void:
 	if "--flat" in OS.get_cmdline_user_args():
 		world = FlatWorld.new()
 	else:
-		world = TerrainWorld.new()
+		var map_id := "coast"
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--map="):
+				map_id = arg.trim_prefix("--map=")
+		world = TerrainWorld.new(Content.map(map_id))
 	add_child(world)
 	rig = MouseAimRig.new()
 	add_child(rig)
@@ -80,7 +82,8 @@ func _on_player_crash(_a: Aircraft, speed: float) -> void:
 	controller.throttle = 0.0
 
 func _spawn_target(distance := 600.0) -> void:
-	var t := Aircraft.create(load_spec(AIRCRAFT[(AIRCRAFT.find(spec.id) + 1) % AIRCRAFT.size()]))
+	var ids := Content.aircraft_ids()
+	var t := Aircraft.create(load_spec(ids[(ids.find(spec.id) + 1) % ids.size()]))
 	t.name = "target_%d" % targets.size()
 	t.team = 1
 	t.ground_height_func = world.ground_height
@@ -141,6 +144,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.flash("Recording saved" if path != "" else "Recording FAILED")
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var index: int = event.physical_keycode - KEY_1
-		if index >= 0 and index < AIRCRAFT.size():
-			spec = load_spec(AIRCRAFT[index])
+		var ids := Content.aircraft_ids()
+		if index >= 0 and index < ids.size():
+			spec = load_spec(ids[index])
 			_spawn()

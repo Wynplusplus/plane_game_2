@@ -46,7 +46,7 @@ func track(spec: AircraftSpec, rate_dps: float) -> String:
 	return "track %.0f deg/s: lag %s deg" % [rate_dps, ", ".join(errs)]
 
 func diag() -> void:
-	var spec: AircraftSpec = preload("res://aircraft/data/spitfire_mk5.gd").make()
+	var spec: AircraftSpec = Content.aircraft("spitfire_mk5")
 	note(await step(spec, 0, 0))
 	note(await step(spec, 3, 0))
 	note(await step(spec, 0, 3))

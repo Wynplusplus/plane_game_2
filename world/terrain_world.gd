@@ -7,35 +7,39 @@ extends Node3D
 ## HeightMapShape3D and ground_height() all use the same grid (bilinear), so what you see,
 ## what you hit and what the instructor avoids agree.
 
-const SIZE := 32000.0            # m, square map centred on the origin
-const GRID := 256                # cells per side (125 m spacing)
 const SEA_LEVEL := 0.0
-const AIRFIELD_X := 11000.0      # team 0 at -x, team 1 at +x
-const RUNWAY_LENGTH := 1400.0
-const RUNWAY_WIDTH := 45.0
-const AIRFIELD_HEIGHT := 60.0
 
-@export var seed_value: int = 1946
-
+## The map recipe (content pack data); the default MapSpec is the original coast map.
+var spec: MapSpec
+var size: float
+var grid: int
+var seed_value: int
 var heights := PackedFloat32Array()
-var spacing := SIZE / GRID
-var airfields: Array[Dictionary] = []   # {team, center, heading, length, width}
-var bounds := Rect2(-SIZE * 0.5 + 1000.0, -SIZE * 0.5 + 1000.0, SIZE - 2000.0, SIZE - 2000.0)
+var spacing: float
+var airfields: Array[Dictionary] = []   # {team, center, heading, length, width, aa_guns, aa_radius}
+var bounds: Rect2
 var _noise := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
+var _heightmap: Image
 
-func _init() -> void:
-	airfields = [
-		{"team": 0, "center": Vector3(-AIRFIELD_X, AIRFIELD_HEIGHT, 2000.0), "heading": Vector3(0, 0, -1), "length": RUNWAY_LENGTH, "width": RUNWAY_WIDTH},
-		{"team": 1, "center": Vector3(AIRFIELD_X, AIRFIELD_HEIGHT, -2000.0), "heading": Vector3(0, 0, 1), "length": RUNWAY_LENGTH, "width": RUNWAY_WIDTH},
-	]
+func _init(map_spec: MapSpec = null) -> void:
+	spec = map_spec if map_spec != null else MapSpec.new()
+	size = spec.size
+	grid = spec.grid
+	seed_value = spec.seed_value
+	spacing = size / grid
+	var m := spec.bounds_margin
+	bounds = Rect2(-size * 0.5 + m, -size * 0.5 + m, size - 2.0 * m, size - 2.0 * m)
+	airfields = spec.airfields.duplicate(true)
 	_noise.seed = seed_value
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	_noise.frequency = 0.00012
+	_noise.frequency = spec.frequency
 	_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-	_noise.fractal_octaves = 5
+	_noise.fractal_octaves = spec.octaves
 	_detail.seed = seed_value + 7
-	_detail.frequency = 0.0011
+	_detail.frequency = spec.detail_frequency
+	if spec.heightmap != "":
+		_heightmap = Content.load_heightmap(spec.pack_dir.path_join(spec.heightmap))
 	_build_heights()
 
 func _ready() -> void:
@@ -55,43 +59,59 @@ func _ready() -> void:
 	proj.name = "Projectiles"
 	add_child(proj)
 
-## Raw terrain function (before the grid): hills inland, sea toward the north edge, valleys.
+## Raw terrain function (before the grid): hills (noise or heightmap), an optional valley,
+## the sea beyond the coast, and the airfields flattened.
 func _raw_height(x: float, z: float) -> float:
-	var n := _noise.get_noise_2d(x, z)               # -1..1
-	var hills := (n * 0.5 + 0.5)
-	var h := pow(hills, 1.8) * 1300.0 - 120.0
-	h += _detail.get_noise_2d(x, z) * 25.0
-	# Sea toward the north (-z), coast running east-west.
-	var coast := smoothstep(-SIZE * 0.5, -SIZE * 0.18, z)
-	h = lerpf(-80.0, h, coast)
+	var h: float
+	if _heightmap != null:
+		var u := clampf((x + size * 0.5) / size, 0.0, 1.0) * (_heightmap.get_width() - 1)
+		var v := clampf((z + size * 0.5) / size, 0.0, 1.0) * (_heightmap.get_height() - 1)
+		var i := mini(int(u), _heightmap.get_width() - 2)
+		var j := mini(int(v), _heightmap.get_height() - 2)
+		var top := lerpf(_heightmap.get_pixel(i, j).r, _heightmap.get_pixel(i + 1, j).r, u - i)
+		var bottom := lerpf(_heightmap.get_pixel(i, j + 1).r, _heightmap.get_pixel(i + 1, j + 1).r, u - i)
+		h = lerpf(spec.heightmap_min, spec.heightmap_max, lerpf(top, bottom, v - j))
+	else:
+		var n := _noise.get_noise_2d(x, z)               # -1..1
+		var hills := pow(n * 0.5 + 0.5, spec.hill_exponent) * spec.hill_height
+		if spec.valley_axis != "":
+			var off := absf(x) if spec.valley_axis == "z" else absf(z)
+			hills *= lerpf(spec.valley_floor, 1.0, smoothstep(spec.valley_width, spec.valley_width * 2.2, off))
+		h = hills + spec.base_offset
+	h += _detail.get_noise_2d(x, z) * spec.detail_height
+	# Sea toward one edge, coast running across the map.
+	if spec.coast != "none":
+		var along: float = {"north": z, "south": -z, "west": x, "east": -x}[spec.coast]
+		var coast := smoothstep(size * spec.coast_from, size * spec.coast_to, along)
+		h = lerpf(spec.sea_depth, h, coast)
 	# Flatten the airfields (and a margin around them).
 	for af in airfields:
 		var c: Vector3 = af.center
 		var d := Vector2(x - c.x, z - c.z).length()
-		var w := smoothstep(RUNWAY_LENGTH * 0.75, RUNWAY_LENGTH * 1.6, d)
+		var w := smoothstep(float(af.length) * 0.75, float(af.length) * 1.6, d)
 		h = lerpf(c.y, h, w)
 	return h
 
 func _build_heights() -> void:
-	heights.resize((GRID + 1) * (GRID + 1))
-	for j in GRID + 1:
-		for i in GRID + 1:
-			var x := -SIZE * 0.5 + i * spacing
-			var z := -SIZE * 0.5 + j * spacing
-			heights[j * (GRID + 1) + i] = _raw_height(x, z)
+	heights.resize((grid + 1) * (grid + 1))
+	for j in grid + 1:
+		for i in grid + 1:
+			var x := -size * 0.5 + i * spacing
+			var z := -size * 0.5 + j * spacing
+			heights[j * (grid + 1) + i] = _raw_height(x, z)
 
 ## Ground height (terrain, or sea surface where the terrain is below it), bilinear on the grid.
 func ground_height(pos: Vector3) -> float:
 	return maxf(terrain_height(pos.x, pos.z), SEA_LEVEL)
 
 func terrain_height(x: float, z: float) -> float:
-	var fx := clampf((x + SIZE * 0.5) / spacing, 0.0, GRID - 0.001)
-	var fz := clampf((z + SIZE * 0.5) / spacing, 0.0, GRID - 0.001)
+	var fx := clampf((x + size * 0.5) / spacing, 0.0, grid - 0.001)
+	var fz := clampf((z + size * 0.5) / spacing, 0.0, grid - 0.001)
 	var i := int(fx)
 	var j := int(fz)
 	var tx := fx - i
 	var tz := fz - j
-	var w := GRID + 1
+	var w := grid + 1
 	var h00 := heights[j * w + i]
 	var h10 := heights[j * w + i + 1]
 	var h01 := heights[(j + 1) * w + i]
@@ -128,12 +148,12 @@ func _build_environment() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.68, 0.75, 0.84)
-	e.fog_density = 0.000035
+	e.fog_density = spec.fog_density
 	e.fog_aerial_perspective = 0.7
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, 35, 0)
+	sun.rotation_degrees = Vector3(-spec.sun_elevation, spec.sun_azimuth, 0)
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 800.0
@@ -145,8 +165,8 @@ func _build_terrain() -> void:
 	body.collision_layer = 1
 	var shape := CollisionShape3D.new()
 	var hm := HeightMapShape3D.new()
-	hm.map_width = GRID + 1
-	hm.map_depth = GRID + 1
+	hm.map_width = grid + 1
+	hm.map_depth = grid + 1
 	hm.map_data = heights
 	shape.shape = hm
 	shape.scale = Vector3(spacing, 1.0, spacing)
@@ -155,15 +175,15 @@ func _build_terrain() -> void:
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var w := GRID + 1
+	var w := grid + 1
 	for j in w:
 		for i in w:
-			var x := -SIZE * 0.5 + i * spacing
-			var z := -SIZE * 0.5 + j * spacing
-			st.set_uv(Vector2(i, j) / GRID)
+			var x := -size * 0.5 + i * spacing
+			var z := -size * 0.5 + j * spacing
+			st.set_uv(Vector2(i, j) / grid)
 			st.add_vertex(Vector3(x, heights[j * w + i], z))
-	for j in GRID:
-		for i in GRID:
+	for j in grid:
+		for i in grid:
 			var a := j * w + i
 			# Diagonal (i+1,j)-(i,j+1), matching terrain_height() and HeightMapShape3D.
 			st.add_index(a)
@@ -186,7 +206,7 @@ func _build_water() -> void:
 	var water := MeshInstance3D.new()
 	water.name = "Sea"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(SIZE * 1.6, SIZE * 1.6)
+	plane.size = Vector2(size * 1.6, size * 1.6)
 	water.mesh = plane
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.12, 0.24, 0.33)
@@ -244,11 +264,12 @@ func _build_airfield(af: Dictionary) -> void:
 		h.transform = Transform3D(basis, c + basis * Vector3(90.0, 6.0, -250.0 + k * 60.0))
 		root.add_child(h)
 	# Airfield AA (light flak) around the field.
-	for k in 4:
+	var n_aa: int = af.get("aa_guns", 4)
+	for k in n_aa:
 		var aa := AAGun.new()
 		aa.team = af.team
-		var ang := TAU * k / 4.0 + 0.4
-		aa.position = c + Vector3(cos(ang), 0, sin(ang)) * 650.0
+		var ang := TAU * k / n_aa + 0.4
+		aa.position = c + Vector3(cos(ang), 0, sin(ang)) * float(af.get("aa_radius", 650.0))
 		aa.position.y = terrain_height(aa.position.x, aa.position.z)
 		root.add_child(aa)
 
@@ -270,16 +291,16 @@ func _build_clouds() -> void:
 	mat.disable_receive_shadows = true
 	quad.material = mat
 	mm.mesh = quad
-	var clusters := 160
+	var clusters := spec.clouds
 	var puffs := 9
 	mm.instance_count = clusters * puffs
 	var n := 0
 	for c in clusters:
-		var center := Vector3(rng.randf_range(-SIZE * 0.45, SIZE * 0.45), rng.randf_range(1600.0, 2600.0), rng.randf_range(-SIZE * 0.45, SIZE * 0.45))
+		var center := Vector3(rng.randf_range(-size * 0.45, size * 0.45), rng.randf_range(spec.cloud_base, spec.cloud_top), rng.randf_range(-size * 0.45, size * 0.45))
 		for p in puffs:
-			var size := rng.randf_range(260.0, 520.0)
+			var puff := rng.randf_range(260.0, 520.0)
 			var offset := Vector3(rng.randf_range(-380, 380), rng.randf_range(-60, 140), rng.randf_range(-380, 380))
-			mm.set_instance_transform(n, Transform3D(Basis().scaled(Vector3(size, size * 0.7, size)), center + offset))
+			mm.set_instance_transform(n, Transform3D(Basis().scaled(Vector3(puff, puff * 0.7, puff)), center + offset))
 			var shade := rng.randf_range(0.86, 1.0)
 			mm.set_instance_color(n, Color(shade, shade, shade * 1.02, 0.82))
 			n += 1

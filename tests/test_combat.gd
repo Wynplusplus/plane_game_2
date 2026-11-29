@@ -1,8 +1,6 @@
 extends TestCase
 ## M3: ballistics, convergence, hit zones, damage effects, shoot-downs and crashes.
 
-const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
-const P51 := preload("res://aircraft/data/p51d.gd")
 
 ## Integrates a round with the projectile system's own step until it has travelled `range_m`.
 func _fly(preset: Dictionary, range_m: float) -> Array:
@@ -32,7 +30,7 @@ func test_ballistics_drop_and_drag() -> void:
 		check(-pos.y > 0.5 * 9.81 * vacuum_t * vacuum_t, "%s dropped less than in vacuum" % id)
 
 func test_guns_converge_on_the_sight_line() -> void:
-	var spec := P51.make()
+	var spec := Content.aircraft("p51d")
 	for g: Array in spec.guns:
 		var p := Guns.get_preset(g[0])
 		var dir := Weapons.aim_dir_for(g[1], p, spec.convergence)
@@ -47,7 +45,7 @@ func test_guns_converge_on_the_sight_line() -> void:
 	note("6 x M2 cross the sight line within 0.3 m at %.0f m" % spec.convergence)
 
 func test_hit_zones_map_to_parts() -> void:
-	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 110.0)
 	await tree.physics_frame
 	var space := ac.get_world_3d().direct_space_state
 	var wrong := []
@@ -74,11 +72,11 @@ func test_hit_zones_map_to_parts() -> void:
 
 func test_shooting_down_a_target() -> void:
 	make_world()
-	var shooter := Aircraft.create(Spit.make(), law)
+	var shooter := Aircraft.create(Content.aircraft("spitfire_mk5"), law)
 	shooter.name = "shooter"
 	world.add_child(shooter)
 	shooter.start_in_air(Vector3(0, 1500, 0), Vector3.FORWARD, 110.0)
-	var target := Aircraft.create(Spit.make(), law)
+	var target := Aircraft.create(Content.aircraft("spitfire_mk5"), law)
 	target.name = "target"
 	world.add_child(target)
 	target.start_in_air(Vector3(0, 1500, -250), Vector3.FORWARD, 110.0)
@@ -100,7 +98,7 @@ func test_shooting_down_a_target() -> void:
 	check(ammo.x < ammo.y, "cannon ammunition not used")
 
 func test_damage_acts_on_the_flight_model() -> void:
-	var ac := spawn(Spit.make(), 2000.0, 110.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 2000.0, 110.0)
 	ac.damage.apply_damage("wing_r_out", 1000.0, null)
 	check(ac.surfaces.wing_r_out.lift_scale == 0.0, "lost wing section still lifts")
 	ac.pilot.mouse_aim = false
@@ -108,7 +106,7 @@ func test_damage_acts_on_the_flight_model() -> void:
 	note("right outer wing shot off: bank after 1.5 s %.0f deg" % rad_to_deg(ac.bank_angle))
 	check(rad_to_deg(ac.bank_angle) < -20.0, "losing the right outer wing did not roll the aircraft right")
 	cleanup()
-	ac = spawn(Spit.make(), 2000.0, 110.0)
+	ac = spawn(Content.aircraft("spitfire_mk5"), 2000.0, 110.0)
 	ac.damage.apply_damage("engine", 1000.0, null)
 	await run(0.2)
 	check(not ac.engine.running and ac.engine.thrust_n == 0.0, "dead engine still produces thrust")
@@ -118,7 +116,7 @@ func test_damage_acts_on_the_flight_model() -> void:
 	check(ac.pilot.fire_primary == false and not ac.instructor().instructor_enabled, "destroyed aircraft still flown")
 
 func test_crash_into_the_ground() -> void:
-	var ac := spawn(Spit.make(), 60.0, 120.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 60.0, 120.0)
 	var dive := Vector3(0, -0.7, -0.7).normalized()
 	ac.global_transform = Transform3D(Basis.looking_at(dive, Vector3.UP), ac.global_position)
 	ac.linear_velocity = dive * 120.0

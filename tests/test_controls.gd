@@ -2,10 +2,9 @@ extends TestCase
 ## Sign conventions of the control chain: +pitch = nose up (+X rate), +yaw = nose left
 ## (+Y rate), +roll = roll left (+Z rate), all in body axes, with no assist.
 
-const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
 
 func _response(axis: String) -> Vector3:
-	var ac := spawn(Spit.make(), 1500.0, 120.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 120.0)
 	ac.pilot.mouse_aim = false
 	ac.pilot.set(axis, 1.0)
 	await run(0.3)
@@ -27,7 +26,7 @@ func test_yaw_left_is_positive_y() -> void:
 
 func test_hands_off_is_stable() -> void:
 	# No assist, no input: a stable aircraft must not diverge within 10 s.
-	var ac := spawn(Spit.make(), 1500.0, 120.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 120.0)
 	ac.pilot.mouse_aim = false
 	await run(10.0)
 	var rates := ac.local_angular_velocity

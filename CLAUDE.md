@@ -1,14 +1,19 @@
 # Contrail: working conventions
 
 Realistic-battles style WWII air combat in Godot 4.7 (GDScript) on the Godot Aerodynamic
-Physics addon. Plan and milestones: `docs/plan.md`. Progress: `PROGRESS.md`.
+Physics addon. Plan and milestones: `docs/plan.md` (M0–M9, done) and `docs/release_plan.md`
+(R1–R5 toward 1.0). Progress: `PROGRESS.md`.
 
 ## Rules
 - Original game: never use another game's name, art, UI look or data files (`docs/legal.md`).
 - The addon in `addons/godot_aerodynamic_physics/` stays unmodified. Extend it by subclassing
   (`LiftSurface3D`, `ParasiteDrag3D`, `PistonEngine3D`, `InstructorAssist`).
-- Aircraft are built in code from an `AircraftSpec` (`aircraft/data/*.gd`). Every number
-  carries a confidence tag in a comment: A published, B derived, C estimate, T tuned.
+- Content is data, never code: aircraft, maps and gun types are JSON in content packs
+  (`content/<pack>/`, loaded and validated by `Content`; format in `docs/modding.md`), so
+  servers can send them to clients safely. Every number carries a confidence tag in the
+  file's `"_notes"`: A published, B derived, C estimate, T tuned.
+- `Content.reload_packs()`, never `Content.reload()` (that is `Script.reload()` and wipes
+  the registry).
 - Aircraft are driven only through `Aircraft.pilot` (`PilotInput`): player, bots and network
   peers use the same path.
 - Axes: -Z forward, +Y up, +X right. Control signs: +pitch nose up, +yaw nose left,
@@ -22,3 +27,6 @@ Physics addon. Plan and milestones: `docs/plan.md`. Progress: `PROGRESS.md`.
   movie/<dir>/f.png --fixed-fps 30 --quit-after 200 -- --demo` (Flatpak cannot see /tmp; the
   `movie/` folder is git-ignored).
 - New `class_name` scripts need the import pass that `tools/test.sh` runs.
+- `tools/format_json.py FILE...` formats content JSON; `tools/tune_drag.gd -- <id>` suggests
+  `fuselage_cda` for the reference top speed; `tools/perf_report.gd -- <id>` prints speeds
+  and climb.

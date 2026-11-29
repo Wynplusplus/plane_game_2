@@ -2,7 +2,6 @@ extends TestCase
 ## The mouse-aim instructor: turns to the aim, respects the G limit, hands axes over to
 ## manual input and back, and pulls out before the ground.
 
-const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
 
 func _init() -> void:
 	# These targets were written for Contrail's own law (now "legacy", switchable with N);
@@ -10,7 +9,7 @@ func _init() -> void:
 	law = "legacy"
 
 func test_turn_90_right() -> void:
-	var spec := Spit.make()
+	var spec := Content.aircraft("spitfire_mk5")
 	var ac := spawn(spec, 1500.0, 120.0)
 	ac.pilot.aim_dir = Vector3.RIGHT
 	var max_g := 0.0
@@ -30,7 +29,7 @@ func test_turn_90_right() -> void:
 	check(absf(rad_to_deg(ac.bank_angle)) < 10.0, "not rolled level: bank %.1f" % rad_to_deg(ac.bank_angle))
 
 func test_turn_reversal_180() -> void:
-	var ac := spawn(Spit.make(), 2000.0, 130.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 2000.0, 130.0)
 	ac.pilot.aim_dir = Vector3.BACK
 	await run(25.0)
 	var err := absf(absf(heading_deg(ac.linear_velocity)) - 180.0)
@@ -41,7 +40,7 @@ func test_turn_reversal_180() -> void:
 	check(absf(slip) < 2.0, "still skidding %.1f deg after the reversal" % slip)
 
 func test_manual_roll_override_and_release() -> void:
-	var ac := spawn(Spit.make(), 1500.0, 120.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 120.0)
 	ac.pilot.aim_dir = Vector3.FORWARD
 	ac.pilot.roll = -1.0  # roll right
 	ac.pilot.aim_active = false  # keys take over (manual handoff)
@@ -59,7 +58,7 @@ func test_manual_roll_override_and_release() -> void:
 	check(heading_err < 10.0, "instructor did not return to aim: %.1f deg" % heading_err)
 
 func test_ground_avoidance_in_dive() -> void:
-	var ac := spawn(Spit.make(), 800.0, 150.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 800.0, 150.0)
 	var dive := Vector3(0, -sin(deg_to_rad(45.0)), -cos(deg_to_rad(45.0)))
 	ac.global_transform = Transform3D(Basis.looking_at(dive, Vector3.UP), ac.global_position)
 	ac.linear_velocity = dive * 150.0
@@ -72,7 +71,7 @@ func test_ground_avoidance_in_dive() -> void:
 	check(min_alt > 20.0, "flew into the ground (min alt %.0f)" % min_alt)
 
 func test_no_ground_avoidance_when_high() -> void:
-	var ac := spawn(Spit.make(), 3000.0, 120.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 3000.0, 120.0)
 	var down := Vector3(0, -0.5, -1).normalized()
 	ac.pilot.aim_dir = down
 	await run(3.0)
@@ -81,8 +80,8 @@ func test_no_ground_avoidance_when_high() -> void:
 
 func test_low_speed_disturbance_damps() -> void:
 	# The rate loop must stay stable at low speed, where the airframe responds slowly.
-	for id: String in ["spitfire_mk5", "bf109_f4", "p51d"]:
-		var ac := spawn(load("res://aircraft/data/%s.gd" % id).make(), 800.0, 62.0)
+	for id: String in Content.aircraft_ids():
+		var ac := spawn(Content.aircraft(id), 800.0, 62.0)
 		ac.angular_velocity = ac.global_basis * Vector3(0.6, 0.1, 0.8)
 		await run(7.0)
 		var rates := ac.local_angular_velocity
@@ -92,7 +91,7 @@ func test_low_speed_disturbance_damps() -> void:
 
 func test_aim_tracking_has_no_lag() -> void:
 	# Aim swinging at 10 deg/s (a steady mouse movement): the nose must stay on it.
-	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 110.0)
 	await run(2.0)
 	var aim := Vector3.FORWARD
 	var worst := 0.0
@@ -108,7 +107,7 @@ func test_aim_tracking_has_no_lag() -> void:
 func test_small_aim_step_is_quick() -> void:
 	# A 3 deg flick up or sideways settles within 0.5 deg quickly.
 	for dir: Vector3 in [Vector3(0, 0.0524, -1).normalized(), Vector3(0.0524, 0, -1).normalized()]:
-		var ac := spawn(Spit.make(), 1500.0, 110.0)
+		var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 110.0)
 		await run(1.0)
 		ac.pilot.aim_dir = dir
 		var t := -1.0
@@ -124,7 +123,7 @@ func test_small_aim_step_is_quick() -> void:
 func test_keys_fly_the_aircraft_when_aim_inactive() -> void:
 	# Flying on the keys (aim_active = false): the instructor must not steer toward the aim,
 	# only assist the key input.
-	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 110.0)
 	ac.pilot.aim_dir = Vector3.RIGHT  # far off: would make the instructor turn hard
 	ac.pilot.aim_active = false
 	await run(2.0)
@@ -135,7 +134,7 @@ func test_keys_fly_the_aircraft_when_aim_inactive() -> void:
 	await run(0.5)
 	note("pitch key held: pitch rate %.2f rad/s, g %.1f" % [ac.local_angular_velocity.x, ac.g_load])
 	check(ac.local_angular_velocity.x > 0.2, "pitch key did not pitch the aircraft")
-	check(ac.g_load < Spit.make().g_limit + 1.0, "G limit not applied on keys (%.1f g)" % ac.g_load)
+	check(ac.g_load < Content.aircraft("spitfire_mk5").g_limit + 1.0, "G limit not applied on keys (%.1f g)" % ac.g_load)
 	# Release with the aim reset to the nose: no jump in the controls.
 	ac.pilot.pitch = 0.0
 	ac.pilot.aim_dir = -ac.global_basis.z

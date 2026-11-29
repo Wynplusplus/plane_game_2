@@ -32,5 +32,42 @@ static func drag_k(p: Dictionary) -> float:
 	var area := PI * pow(p.caliber * 0.001 * 0.5, 2)
 	return 1.225 * p.cd * area / (2.0 * p.mass)
 
+## Gun types added by content packs (content/<pack>/guns/<id>.json), validated on load.
+static var extra: Dictionary = {}
+
+static func has_preset(id: String) -> bool:
+	return PRESETS.has(id) or extra.has(id)
+
 static func get_preset(id: String) -> Dictionary:
-	return PRESETS[id]
+	return extra[id] if extra.has(id) else PRESETS[id]
+
+## Allowed ranges for pack-defined guns: [min, max] per field.
+const FIELD_LIMITS := {
+	"caliber": [5.0, 40.0], "muzzle_velocity": [300.0, 1200.0], "rpm": [60.0, 2000.0],
+	"mass": [0.003, 1.0], "cd": [0.1, 1.0], "damage": [0.0, 200.0], "he": [0.0, 300.0],
+	"tracer_every": [0, 20],
+}
+
+## Builds a gun preset from a data file; problems go to `errors`, returns {} if any.
+static func parse_preset(d: Dictionary, errors: Array[String]) -> Dictionary:
+	var n0 := errors.size()
+	var p := {}
+	var gname: Variant = d.get("name")
+	if not (gname is String and gname.length() > 0 and gname.length() <= 40):
+		errors.append("name: 1-40 characters")
+	p.name = gname
+	var group: Variant = d.get("group")
+	if not group in ["mg", "cannon"]:
+		errors.append("group: \"mg\" or \"cannon\"")
+	p.group = group
+	for f: String in FIELD_LIMITS:
+		var v: Variant = d.get(f)
+		var lim: Array = FIELD_LIMITS[f]
+		if not (v is float or v is int) or float(v) < float(lim[0]) or float(v) > float(lim[1]):
+			errors.append("%s: expected a number in %s..%s" % [f, lim[0], lim[1]])
+			continue
+		p[f] = int(v) if f == "tracer_every" else float(v)
+	for k: Variant in d:
+		if k is String and not (k as String).begins_with("_") and not (k in FIELD_LIMITS or k in ["name", "group"]):
+			errors.append("%s: unknown field" % k)
+	return p if errors.size() == n0 else {}

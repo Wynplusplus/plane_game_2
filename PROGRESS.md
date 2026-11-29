@@ -1,5 +1,24 @@
 # Progress
 
+## 2026-11-29 · R1 data-driven content
+- Content packs: aircraft, maps and extra gun types are JSON (plus PNG heightmaps) in
+  `content/<pack>/`, loaded and validated by `Content` (unknown fields, out-of-range values,
+  unknown guns, guns outside the airframe, bad JSON, duplicate ids and oversized packs are
+  rejected with a message; the rest of the pack still loads). Each pack has a SHA-256 hash
+  and a manifest for servers (R2). Docs: `docs/modding.md`.
+- The three aircraft moved from GDScript to `content/core/aircraft/*.json` (the conversion
+  was checked field by field); confidence tags are in `"_notes"`. Every hard-coded aircraft
+  list now reads the registry.
+- `MapSpec` + `TerrainWorld` built from it: size, grid, noise or heightmap terrain, valley,
+  coast side, airfields (any position/heading, AA count), ground-unit groups and placed
+  units, sky, spawn. `coast.json` reproduces the old map exactly (tested).
+- New content: map "Alpine Valley" (ridges to ~2 km, lakes, fields 26 km apart);
+  Hurricane Mk IIC and Fw 190 A-4 (with the MG FF/M as a pack gun type), drag tuned to the
+  reference top speeds (547 and 650 km/h, both within 0.1 %; climb within 7 %).
+- Map choice in battle setup and `--map=<id>`; replays store the map id.
+- Fix: the drag-correct time of flight could overflow when a target outran the rounds at
+  long range, so bots aimed at NaN (thousands of warnings per battle); now capped at 6 s.
+
 ## 2026-11-29 · M9 polish
 - Sound without assets: `SoundBank` synthesises an engine loop, MG and cannon shots,
   explosion, hit tick and wind at startup. `AircraftAudio` (3D, per aircraft): engine

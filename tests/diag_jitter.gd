@@ -60,7 +60,7 @@ func sweep(spec: AircraftSpec, rate_dps: float, noise_deg := 0.15) -> String:
 	return "sweep %.0f deg/s, noise %.2f: roll-rate rms %.3f rad/s, bank wobble rms %.2f deg, nose err rms %.2f deg" % [rate_dps, noise_deg, rms(roll_rates), rms(dev), rms(errs)]
 
 func diag() -> void:
-	var spec: AircraftSpec = preload("res://aircraft/data/spitfire_mk5.gd").make()
+	var spec: AircraftSpec = Content.aircraft("spitfire_mk5")
 	note(await flicks(spec, 1.0))
 	note(await flicks(spec, 3.0))
 	for n: float in [0.15, 0.05]:

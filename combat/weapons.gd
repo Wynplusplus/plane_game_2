@@ -34,9 +34,13 @@ static func aim_dir_for(pos: Vector3, preset: Dictionary, distance: float) -> Ve
 
 ## Time of flight (s) of a round over `distance` with quadratic drag (flat-fire solution of
 ## dv/dx = -k v): t = (exp(k d) - 1) / (k v0).
+## Capped at MAX_FLIGHT_TIME: far beyond gun range the iteration in intercept() would
+## otherwise run away (exp overflow) when the target outruns the rounds.
+const MAX_FLIGHT_TIME := 6.0
+
 static func flight_time(preset: Dictionary, distance: float) -> float:
 	var k := Guns.drag_k(preset)
-	return (exp(k * distance) - 1.0) / (k * float(preset.muzzle_velocity))
+	return minf((exp(minf(k * distance, 20.0)) - 1.0) / (k * float(preset.muzzle_velocity)), MAX_FLIGHT_TIME)
 
 ## Aim point to hit a target moving at constant velocity: iterates the drag-correct time of
 ## flight to the predicted position (relative to the shooter's motion). With `add_drop`

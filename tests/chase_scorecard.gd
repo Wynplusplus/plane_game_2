@@ -2,7 +2,6 @@ extends "res://tests/diag_jitter.gd"
 ## Scorecard for tuning the ported chase law: the user-reported symptoms and response
 ## times in one table. Use from a throwaway tests/test_zz_*.gd: await card({"SENS": 4.0}).
 
-const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
 var overrides := {}
 
 func spawn(spec: AircraftSpec, altitude: float, speed: float, heading := Vector3.FORWARD) -> Aircraft:
@@ -16,7 +15,7 @@ func _metric(line: String, key: String) -> float:
 	return float(line.substr(i + key.length()).split(" ")[0])
 
 func step_time(dir: Vector3) -> float:
-	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 110.0)
 	await run(1.0)
 	ac.pilot.aim_dir = dir
 	var t := 9.9
@@ -29,7 +28,7 @@ func step_time(dir: Vector3) -> float:
 	return t
 
 func vertical_stop() -> Vector2:
-	var ac := spawn(Spit.make(), 2000.0, 110.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 2000.0, 110.0)
 	await run(1.0)
 	var aim := Vector3.FORWARD
 	for i in int(0.6 * TICKS_PER_SECOND):
@@ -52,7 +51,7 @@ func vertical_stop() -> Vector2:
 func climb_offset() -> float:
 	var worst := 0.0
 	for p: float in [15.0, -15.0]:
-		var ac := spawn(Spit.make(), 2000.0, 90.0)
+		var ac := spawn(Content.aircraft("spitfire_mk5"), 2000.0, 90.0)
 		var aim := Vector3(0, sin(deg_to_rad(p)), -cos(deg_to_rad(p)))
 		ac.pilot.aim_dir = aim
 		await run(3.0)
@@ -61,7 +60,7 @@ func climb_offset() -> float:
 	return worst
 
 func after_turn() -> float:
-	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 110.0)
 	await run(1.0)
 	var aim := Vector3.FORWARD
 	for i in 2 * TICKS_PER_SECOND:
@@ -75,7 +74,7 @@ func after_turn() -> float:
 	return e
 
 func reversal() -> Vector2:
-	var ac := spawn(Spit.make(), 2000.0, 130.0)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 2000.0, 130.0)
 	ac.pilot.aim_dir = Vector3.BACK
 	await run(25.0)
 	var r := Vector2(absf(absf(heading_deg(ac.linear_velocity)) - 180.0), absf(rad_to_deg(ac.sideslip_angle)))
@@ -93,10 +92,10 @@ func card(o: Dictionary) -> String:
 	overrides = o
 	var up: float = await step_time(Vector3(0, 0.0524, -1).normalized())
 	var side: float = await step_time(Vector3(0.0524, 0, -1).normalized())
-	var f1: String = await flicks(Spit.make(), 1.0)
-	var f3: String = await flicks(Spit.make(), 3.0)
-	var hold: String = await sweep(Spit.make(), 0.0, 0.15)
-	var sw: String = await sweep(Spit.make(), 10.0, 0.05)
+	var f1: String = await flicks(Content.aircraft("spitfire_mk5"), 1.0)
+	var f3: String = await flicks(Content.aircraft("spitfire_mk5"), 3.0)
+	var hold: String = await sweep(Content.aircraft("spitfire_mk5"), 0.0, 0.15)
+	var sw: String = await sweep(Content.aircraft("spitfire_mk5"), 10.0, 0.05)
 	var vs: Vector2 = await vertical_stop()
 	var co: float = await climb_offset()
 	var at: float = await after_turn()

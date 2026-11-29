@@ -1,0 +1,8 @@
+{
+	"id": "core",
+	"name": "Contrail core",
+	"version": "1.0",
+	"author": "Contrail contributors",
+	"description": "The built-in aircraft and maps.",
+	"format": 1
+}

@@ -10,9 +10,9 @@ func _initialize() -> void:
 func _run() -> void:
 	var ids: Array = OS.get_cmdline_user_args()
 	if ids.is_empty():
-		ids = ["spitfire_mk5", "bf109_f4", "p51d"]
+		ids = Array(Content.aircraft_ids())
 	for id: String in ids:
-		var spec: AircraftSpec = load("res://aircraft/data/%s.gd" % id).make()
+		var spec: AircraftSpec = Content.aircraft(id)
 		var perf := PerfCase.new()
 		perf.tree = self
 		var v := spec.ref_top_speed_kmh / 3.6

@@ -1,11 +1,10 @@
 extends TestCase
 ## Landing gear: resting on a runway, take-off, retraction.
 
-const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
 
 func test_rests_on_the_runway() -> void:
 	make_world()
-	var ac := Aircraft.create(Spit.make(), law, true)
+	var ac := Aircraft.create(Content.aircraft("spitfire_mk5"), law, true)
 	world.add_child(ac)
 	ac.start_on_ground(Vector3(0, 0, 0), Vector3.FORWARD)
 	await run(5.0)
@@ -17,7 +16,7 @@ func test_rests_on_the_runway() -> void:
 
 func test_takes_off() -> void:
 	make_world()
-	var ac := Aircraft.create(Spit.make(), law, true)
+	var ac := Aircraft.create(Content.aircraft("spitfire_mk5"), law, true)
 	world.add_child(ac)
 	ac.start_on_ground(Vector3(0, 0, 0), Vector3.FORWARD)
 	await run(1.0)

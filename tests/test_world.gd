@@ -1,7 +1,6 @@
 extends TestCase
 ## M4: terrain consistency, airfields, AA, terrain-aware ground avoidance.
 
-const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
 var terrain: TerrainWorld
 
 func _make_terrain() -> TerrainWorld:
@@ -46,7 +45,7 @@ func test_airfields_are_flat_and_apart() -> void:
 func test_aa_engages_enemies() -> void:
 	var t: TerrainWorld = await _make_terrain()
 	var af: Dictionary = t.airfield_for_team(1)
-	var ac := Aircraft.create(Spit.make(), law)
+	var ac := Aircraft.create(Content.aircraft("spitfire_mk5"), law)
 	ac.team = 0
 	world.add_child(ac)
 	ac.ground_height_func = t.ground_height
@@ -69,7 +68,7 @@ func test_ground_avoidance_over_terrain() -> void:
 		var h := t.terrain_height(float(x), 4000.0)
 		if h > best.y:
 			best = Vector3(x, h, 4000.0)
-	var ac := Aircraft.create(Spit.make(), law)
+	var ac := Aircraft.create(Content.aircraft("spitfire_mk5"), law)
 	world.add_child(ac)
 	ac.ground_height_func = t.ground_height
 	var start := best + Vector3(-5000, 0, 0)

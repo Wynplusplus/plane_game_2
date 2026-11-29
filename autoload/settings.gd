@@ -17,7 +17,7 @@ var joy_deadzone: float = 0.08
 var joy_curve: float = 0.4
 var joy_throttle_axis: int = -1
 var joy_throttle_invert: bool = true
-var battle := {"aircraft": "spitfire_mk5", "enemy_aircraft": "", "bots": 4, "skill": 0.55, "runway_start": false}
+var battle := {"map": "coast", "aircraft": "spitfire_mk5", "enemy_aircraft": "", "bots": 4, "skill": 0.55, "runway_start": false}
 ## action -> Array of serialized events ({"key": physical keycode} or {"mouse": button}).
 var bindings: Dictionary = {}
 

@@ -1,7 +1,6 @@
 extends TestCase
 ## M5: match rules (tickets, one life, bounds, repair on the own airfield, end conditions).
 
-const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
 var terrain: TerrainWorld
 var rules: MatchRules
 
@@ -15,7 +14,7 @@ func _setup_match() -> void:
 	await tree.physics_frame
 
 func _plane(team: int, pos: Vector3, pname: String) -> Aircraft:
-	var ac := Aircraft.create(Spit.make(), law)
+	var ac := Aircraft.create(Content.aircraft("spitfire_mk5"), law)
 	ac.team = team
 	world.add_child(ac)
 	ac.ground_height_func = terrain.ground_height
@@ -78,7 +77,7 @@ func test_out_of_bounds_destroys() -> void:
 func test_repair_on_own_airfield() -> void:
 	await _setup_match()
 	var af: Dictionary = terrain.airfield_for_team(0)
-	var a := Aircraft.create(Spit.make(), law, true)
+	var a := Aircraft.create(Content.aircraft("spitfire_mk5"), law, true)
 	world.add_child(a)
 	a.ground_height_func = terrain.ground_height
 	a.start_on_ground(af.center, af.heading)

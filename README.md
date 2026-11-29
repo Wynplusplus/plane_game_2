@@ -5,7 +5,12 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **M9** polish (synthesised sound, vapour/contrails, replays, gamepad/HOTAS) · M8 multiplayer (ENet, server-authoritative, host/dedicated/join) · M7 menus (hangar, battle setup, settings, key bindings) · M6 bot battles (two teams, tickets, one life, land to repair, AI pilots) · M4
+Status: **R1** content packs: aircraft, maps and gun types are validated JSON data
+(`docs/modding.md`); five aircraft (Spitfire Mk Vb, Hurricane Mk IIC, Bf 109 F-4,
+Fw 190 A-4, P-51D) and two maps (Channel Coast, Alpine Valley). Road to 1.0:
+`docs/release_plan.md`.
+
+Earlier: M9 polish (synthesised sound, vapour/contrails, replays, gamepad/HOTAS) · M8 multiplayer (ENet, server-authoritative, host/dedicated/join) · M7 menus (hangar, battle setup, settings, key bindings) · M6 bot battles (two teams, tickets, one life, land to repair, AI pilots) · M4
 terrain map with airfields and AA · M3 guns and damage · M2 flight models: three flyable
 aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public top-speed figures, with a
 mouse-aim instructor. See `docs/plan.md` for the milestones.
@@ -13,7 +18,7 @@ mouse-aim instructor. See `docs/plan.md` for the milestones.
 ## Run
 ```sh
 flatpak run org.godotengine.Godot --path .            # menu → hangar → battle vs bots
-flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --aircraft=p51d --bots=6 --runway --skill=0.7
+flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --map=valley --aircraft=p51d --bots=6 --runway --skill=0.7
 flatpak run org.godotengine.Godot --path . res://scenes/test_flight.tscn   # free flight
 # multiplayer: host from the menu, or a dedicated server + clients
 flatpak run org.godotengine.Godot --headless --path . res://scenes/battle.tscn -- --dedicated=24680 --bots=4

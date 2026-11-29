@@ -1,14 +1,12 @@
 extends Node
 ## A full battle against bots: two teams on the terrain map, match rules, ground targets.
-## Options (after --): --aircraft=<id>, --enemy=<id>, --bots=<per team>, --runway (start on
+## Options (after --): --map=<id>, --aircraft=<id>, --enemy=<id>, --bots=<per team>, --runway (start on
 ## the runway instead of in the air), --skill=<0..1>, --spectate (player is a bot too).
 ## Settings from the menu (M7) arrive through `config`.
 
-const AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d"]
-const AIR_START_ALT := 2200.0
 const NAMES := ["Ace", "Baker", "Charlie", "Dog", "Easy", "Fox", "George", "How", "Item", "Jig", "King", "Love"]
 
-## Overrides from the menu: aircraft, enemy_aircraft, bots, runway_start, skill.
+## Overrides from the menu: map, aircraft, enemy_aircraft, bots, runway_start, skill.
 static var config: Dictionary = {}
 
 var world: TerrainWorld
@@ -22,14 +20,16 @@ var _opts := {}
 var net: NetSession
 
 static func load_spec(id: String) -> AircraftSpec:
-	return load("res://aircraft/data/%s.gd" % id).make()
+	return Content.aircraft(id)
 
 func _options() -> Dictionary:
-	var o := {"aircraft": "spitfire_mk5", "enemy_aircraft": "", "bots": 4, "runway_start": false, "skill": 0.55, "spectate": false,
+	var o := {"map": "coast", "aircraft": "spitfire_mk5", "enemy_aircraft": "", "bots": 4, "runway_start": false, "skill": 0.55, "spectate": false,
 		"net": "offline", "address": "127.0.0.1", "port": NetSession.DEFAULT_PORT, "player_name": "Pilot"}
 	o.merge(config, true)
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--aircraft="):
+		if arg.begins_with("--map="):
+			o.map = arg.trim_prefix("--map=")
+		elif arg.begins_with("--aircraft="):
 			o.aircraft = arg.trim_prefix("--aircraft=")
 		elif arg.begins_with("--enemy="):
 			o.enemy_aircraft = arg.trim_prefix("--enemy=")
@@ -65,7 +65,15 @@ func _options() -> Dictionary:
 
 func _ready() -> void:
 	_opts = _options()
-	world = TerrainWorld.new()
+	var replay := {}
+	if _opts.net == "replay":
+		var path: String = _opts.get("replay_path", "")
+		if path == "":
+			path = NetSession.latest_replay()
+		_opts.replay_path = path
+		replay = NetSession.load_replay(path) if path != "" else {}
+		_opts.map = replay.get("map", "coast")
+	world = TerrainWorld.new(Content.map(_opts.map))
 	add_child(world)
 	rules = MatchRules.new()
 	rules.name = "Rules"
@@ -94,10 +102,8 @@ func _ready() -> void:
 	add_child(net)
 	if _opts.net == "replay":
 		_setup_mirror()
-		var path: String = _opts.get("replay_path", "")
-		if path == "":
-			path = NetSession.latest_replay()
-		var data := NetSession.load_replay(path) if path != "" else {}
+		var path: String = _opts.replay_path
+		var data := replay
 		if data.is_empty():
 			hud.message = "No replay found" if path == "" else "Could not read %s" % path
 			return
@@ -137,7 +143,10 @@ func _spawn_teams() -> void:
 			var is_player: bool = team == player_team and k == 0 and not _opts.spectate
 			var id := own_id if team == player_team else enemy_id
 			if team == player_team and k > 0 and k % 2 == 0:
-				id = AIRCRAFT[(AIRCRAFT.find(own_id) + 2) % AIRCRAFT.size()] if enemy_id != AIRCRAFT[(AIRCRAFT.find(own_id) + 2) % AIRCRAFT.size()] else own_id
+				# Some variety on the player's side: every other wingman flies another type.
+				var ids := Content.aircraft_ids()
+				var other: String = ids[(ids.find(own_id) + 2) % ids.size()]
+				id = other if other != enemy_id else own_id
 			var ac := Aircraft.create(load_spec(id), "chase", is_player and _opts.runway_start)
 			ac.team = team
 			ac.name = "player" if is_player else "%s_%d_%d" % [id, team, k]
@@ -152,7 +161,7 @@ func _spawn_teams() -> void:
 				ac.start_on_ground(af.center - (af.heading as Vector3) * (af.length * 0.42), af.heading)
 			else:
 				var side := toward.cross(Vector3.UP) * (k - n * 0.5) * 220.0
-				var start: Vector3 = af.center + toward * 5500.0 + side + Vector3(0, AIR_START_ALT + k * 60.0, 0)
+				var start: Vector3 = af.center + toward * world.spec.air_spawn_distance + side + Vector3(0, world.spec.air_spawn_altitude + k * 60.0, 0)
 				ac.start_in_air(start, toward, 120.0)
 			ac.reset_physics_interpolation()
 			var pname: String = "You" if is_player else ("%s (%s)" % [NAMES[(team * 6 + k) % NAMES.size()], ac.spec.display_name])
@@ -226,31 +235,37 @@ func spawn_network_player(peer_id: int, pname: String, spec_id: String) -> Aircr
 	var toward: Vector3 = enemy_af.center - af.center
 	toward.y = 0.0
 	toward = toward.normalized()
-	ac.start_in_air(af.center + toward * 4000.0 + Vector3(0, AIR_START_ALT, 0) + toward.cross(Vector3.UP) * randf_range(-800, 800), toward, 120.0)
+	ac.start_in_air(af.center + toward * world.spec.air_spawn_distance + Vector3(0, world.spec.air_spawn_altitude, 0) + toward.cross(Vector3.UP) * randf_range(-800, 800), toward, 120.0)
 	ac.reset_physics_interpolation()
 	rules.register_aircraft(ac, pname)
 	return ac
 
-## Columns of trucks and tanks plus pillboxes on each side of the front.
+## Columns of trucks and tanks plus pillboxes on each side of the front (the map says how
+## many groups and where), plus any units the map places by hand.
 func _spawn_ground_units() -> void:
+	var m := world.spec
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
+	rng.seed = m.unit_seed
 	for team in [0, 1]:
 		var af: Dictionary = world.airfield_for_team(team)
 		var enemy_af: Dictionary = world.airfield_for_team(1 - team)
-		var front: Vector3 = (af.center as Vector3).lerp(enemy_af.center, 0.35)
-		for g in 3:
-			var base := front + Vector3(rng.randf_range(-1500, 1500), 0, rng.randf_range(-3000, 3000))
+		var front: Vector3 = (af.center as Vector3).lerp(enemy_af.center, m.front)
+		for g in m.groups_per_team:
+			var base := front + Vector3(rng.randf_range(-m.group_spread.x, m.group_spread.x), 0, rng.randf_range(-m.group_spread.y, m.group_spread.y))
 			for k in 4:
-				var u := GroundUnit.new()
-				u.setup(team, ["truck", "truck", "tank", "pillbox"][k])
-				var at := base + Vector3(k * 14.0, 0, k * 9.0)
-				at.y = world.ground_height(at)
-				u.position = at
-				if at.y <= TerrainWorld.SEA_LEVEL + 0.5:
-					continue
-				world.add_child(u)
-				rules.register_ground_unit(u)
+				_add_ground_unit(team, ["truck", "truck", "tank", "pillbox"][k], base + Vector3(k * 14.0, 0, k * 9.0))
+	for u: Dictionary in m.placed_units:
+		_add_ground_unit(u.team, u.type, Vector3(u.x, 0, u.z))
+
+func _add_ground_unit(team: int, type: String, at: Vector3) -> void:
+	at.y = world.ground_height(at)
+	if at.y <= TerrainWorld.SEA_LEVEL + 0.5:
+		return
+	var u := GroundUnit.new()
+	u.setup(team, type)
+	u.position = at
+	world.add_child(u)
+	rules.register_ground_unit(u)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not net.playback.is_empty():

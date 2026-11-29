@@ -3,7 +3,6 @@ extends Control
 ## setup, settings and key bindings. Built in code, original look: dark slate panels with
 ## a contrail-white accent.
 
-const AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d"]
 const ACCENT := Color(0.86, 0.92, 0.98)
 const PANEL := Color(0.07, 0.09, 0.12, 0.88)
 const REBINDABLE := [
@@ -128,7 +127,7 @@ func _hangar_page() -> Control:
 	var list := VBoxContainer.new()
 	list.position = Vector2(56, 180)
 	list.add_theme_constant_override("separation", 8)
-	for id: String in AIRCRAFT:
+	for id: String in Content.aircraft_ids():
 		var spec := _spec(id)
 		list.add_child(_button(spec.display_name, func(): _select(id)))
 	list.add_child(Control.new())
@@ -170,13 +169,22 @@ func _hangar_page() -> Control:
 	_card.custom_minimum_size = Vector2(290, 180)
 	_card.add_theme_color_override("default_color", ACCENT)
 	col.add_child(_card)
+	col.add_child(_label("Map", 15))
+	var maps := OptionButton.new()
+	var map_ids := Content.map_ids()
+	for id: String in map_ids:
+		maps.add_item(Content.map(id).display_name)
+	maps.selected = maxi(0, map_ids.find(_settings.battle.get("map", "coast")))
+	maps.item_selected.connect(func(i): _settings.battle.map = map_ids[i])
+	col.add_child(maps)
 	col.add_child(_label("Enemy aircraft", 15))
 	var enemy := OptionButton.new()
+	var ids := Content.aircraft_ids()
 	enemy.add_item("Automatic")
-	for id: String in AIRCRAFT:
+	for id: String in ids:
 		enemy.add_item(_spec(id).display_name)
-	enemy.selected = 0 if _settings.battle.enemy_aircraft == "" else AIRCRAFT.find(_settings.battle.enemy_aircraft) + 1
-	enemy.item_selected.connect(func(i): _settings.battle.enemy_aircraft = "" if i == 0 else AIRCRAFT[i - 1])
+	enemy.selected = 0 if _settings.battle.enemy_aircraft == "" else ids.find(_settings.battle.enemy_aircraft) + 1
+	enemy.item_selected.connect(func(i): _settings.battle.enemy_aircraft = "" if i == 0 else ids[i - 1])
 	col.add_child(enemy)
 	col.add_child(_slider_row("Aircraft per team", 1, 8, 1, _settings.battle.bots, func(v): _settings.battle.bots = int(v)))
 	col.add_child(_slider_row("Bot skill", 0.1, 1.0, 0.05, _settings.battle.skill, func(v): _settings.battle.skill = v))
@@ -324,7 +332,7 @@ func _input(event: InputEvent) -> void:
 # ---- actions -------------------------------------------------------------------------
 
 static func _spec(id: String) -> AircraftSpec:
-	return load("res://aircraft/data/%s.gd" % id).make()
+	return Content.aircraft(id)
 
 func _select(id: String) -> void:
 	_selected = id
@@ -342,9 +350,11 @@ func _select(id: String) -> void:
 	var mil_hp := 0.0
 	for pt in s.power_mil:
 		mil_hp = maxf(mil_hp, pt.y)
+	var pack := Content.aircraft_pack(id)
+	var from := "" if pack == "core" else "\n[color=#9ab]From pack \"%s\"[/color]" % Content.packs[pack].name
 	_card.text = "[font_size=24][b]%s[/b][/font_size]\n\nTop speed  %d km/h at %d m\nClimb  %.1f m/s\nMass  %d kg   Span  %.1f m\nPower  ~%d hp\nArmament  %s\nG limit  %.0f" % [
 		s.display_name, roundi(s.ref_top_speed_kmh), roundi(s.ref_top_speed_alt_m), s.ref_climb_ms,
-		roundi(s.mass), s.wingspan, roundi(mil_hp), gun_text, s.g_limit]
+		roundi(s.mass), s.wingspan, roundi(mil_hp), gun_text, s.g_limit] + from
 
 func _start_battle(mode := "offline") -> void:
 	_settings.save_settings()

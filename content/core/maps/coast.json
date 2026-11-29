@@ -1,0 +1,18 @@
+{
+	"_about": "The original map: hills inland, sea to the north, airfields east and west. Values are design choices (C).",
+	"id": "coast",
+	"display_name": "Channel Coast",
+	"description": "Rolling hills above a coastline. The airfields lie 22 km apart, with the front between them.",
+	"size": 32000,
+	"grid": 256,
+	"terrain": {"seed": 1946, "frequency": 0.00012, "octaves": 5, "hill_height": 1300, "hill_exponent": 1.8,
+		"base_offset": -120, "detail_frequency": 0.0011, "detail_height": 25},
+	"sea": {"coast": "north", "from": -0.5, "to": -0.18, "depth": -80},
+	"airfields": [
+		{"team": 0, "x": -11000, "z": 2000, "height": 60, "heading_deg": 0, "length": 1400, "width": 45, "aa_guns": 4, "aa_radius": 650},
+		{"team": 1, "x": 11000, "z": -2000, "height": 60, "heading_deg": 180, "length": 1400, "width": 45, "aa_guns": 4, "aa_radius": 650}
+	],
+	"ground_units": {"seed": 77, "groups_per_team": 3, "front": 0.35, "spread": [1500, 3000]},
+	"sky": {"clouds": 160, "cloud_base": 1600, "cloud_top": 2600, "sun_elevation_deg": 48, "sun_azimuth_deg": 35, "fog_density": 0.000035},
+	"spawn": {"air_distance": 5500, "air_altitude": 2200, "bounds_margin": 1000}
+}

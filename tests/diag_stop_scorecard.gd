@@ -9,7 +9,7 @@ static func screen_err(aim: Vector3, nose: Vector3) -> Vector2:
 var _best_so_far := -INF
 
 func score(up_dps: float, side_dps: float, dur: float, speed: float) -> String:
-	var ac := spawn(preload("res://aircraft/data/spitfire_mk5.gd").make(), 2000.0, speed)
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 2000.0, speed)
 	_best_so_far = -INF
 	await run(1.0)
 	var aim := Vector3.FORWARD

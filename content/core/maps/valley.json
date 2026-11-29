@@ -1,0 +1,19 @@
+{
+	"_about": "Inland map: a long valley between high ridges, airfields at either end, lakes in the low ground. Values are design choices (C).",
+	"id": "valley",
+	"display_name": "Alpine Valley",
+	"description": "A valley between ridges up to 2 km high. The airfields sit at each end, 26 km apart. Low passes and lakes; the ridges are a hazard for a fight that goes low.",
+	"size": 36000,
+	"grid": 288,
+	"terrain": {"seed": 4412, "frequency": 0.0001, "octaves": 5, "hill_height": 2300, "hill_exponent": 1.6,
+		"base_offset": -60, "detail_frequency": 0.0013, "detail_height": 30,
+		"valley_axis": "z", "valley_width": 3000, "valley_floor": 0.15},
+	"sea": {"coast": "none"},
+	"airfields": [
+		{"team": 0, "x": -800, "z": 13000, "height": 150, "heading_deg": 0, "length": 1400, "width": 45, "aa_guns": 4, "aa_radius": 650},
+		{"team": 1, "x": 800, "z": -13000, "height": 150, "heading_deg": 180, "length": 1400, "width": 45, "aa_guns": 4, "aa_radius": 650}
+	],
+	"ground_units": {"seed": 31, "groups_per_team": 3, "front": 0.38, "spread": [1600, 2500]},
+	"sky": {"clouds": 110, "cloud_base": 2600, "cloud_top": 3600, "sun_elevation_deg": 30, "sun_azimuth_deg": 120, "fog_density": 0.00003},
+	"spawn": {"air_distance": 5500, "air_altitude": 2600, "bounds_margin": 1000}
+}

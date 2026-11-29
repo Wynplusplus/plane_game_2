@@ -128,8 +128,8 @@ func _hello(pname: String, spec_id: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if peer_aircraft.has(id):
 		return
-	if not spec_id in battle.AIRCRAFT:
-		spec_id = battle.AIRCRAFT[0]
+	if not Content.has_aircraft(spec_id):
+		spec_id = Content.aircraft_ids()[0]
 	var ac: Aircraft = battle.spawn_network_player(id, pname.substr(0, 24), spec_id)
 	peer_aircraft[id] = ac
 	# Everything that exists, to the newcomer; the newcomer, to everyone else.
@@ -446,7 +446,7 @@ func save_replay(path := "") -> String:
 	if f == null:
 		return ""
 	f.store_var({"version": REPLAY_VERSION, "header": _rec_header, "events": _rec_events,
-		"frames": _rec_frames, "map_seed": battle.world.seed_value})
+		"frames": _rec_frames, "map": battle.world.spec.id})
 	f.close()
 	return path
 

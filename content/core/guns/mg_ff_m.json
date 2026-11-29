@@ -1,0 +1,13 @@
+{
+	"_about": "MG FF/M 20 mm wing cannon firing the M-Geschoss mine shell. Muzzle velocity ~700 m/s, ~540 rpm, 92 g shell (A/B); drag and damage values are estimates (C), matched to the MG 151/20 preset.",
+	"name": "MG FF/M 20 mm",
+	"group": "cannon",
+	"caliber": 20,
+	"muzzle_velocity": 700,
+	"rpm": 540,
+	"mass": 0.092,
+	"cd": 0.4,
+	"damage": 15,
+	"he": 38,
+	"tracer_every": 3
+}

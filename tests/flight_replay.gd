@@ -49,7 +49,7 @@ static func score(tree: SceneTree, path: String, from_s := 0.0, to_s := 1e9, law
 	if rows.size() < 10:
 		return out
 	var r0 := rows[0]
-	var spec: AircraftSpec = load("res://aircraft/data/%s.gd" % r0["aircraft"]).make()
+	var spec: AircraftSpec = Content.aircraft(r0["aircraft"])
 	var world := Node3D.new()
 	tree.root.add_child(world)
 	var ac := Aircraft.create(spec, law)

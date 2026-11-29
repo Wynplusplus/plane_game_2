@@ -2,19 +2,17 @@ extends SceneTree
 ## Prints a performance report for one or all aircraft:
 ##   godot --headless --path . --fixed-fps 120 -s res://tools/perf_report.gd -- [aircraft_id]
 
-const AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d"]
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var ids: Array = args if args.size() > 0 else AIRCRAFT
+	var ids: Array = args if args.size() > 0 else Array(Content.aircraft_ids())
 	for id: String in ids:
-		var path := "res://aircraft/data/%s.gd" % id
-		if not ResourceLoader.exists(path):
+		if not Content.has_aircraft(id):
 			continue
-		var spec: AircraftSpec = load(path).make()
+		var spec: AircraftSpec = Content.aircraft(id)
 		var perf := PerfCase.new()
 		perf.tree = self
 		print("== %s (%s)" % [spec.display_name, id])

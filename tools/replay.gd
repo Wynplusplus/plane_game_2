@@ -76,7 +76,7 @@ func _run() -> void:
 	while start < rows.size() - 1 and (float(rows[start]["t"]) - t0 < from_s or float(rows[start]["ias_kmh"]) < 20.0):
 		start += 1
 	var r0 := rows[start]
-	var spec: AircraftSpec = load("res://aircraft/data/%s.gd" % r0["aircraft"]).make()
+	var spec: AircraftSpec = Content.aircraft(r0["aircraft"])
 	var world := Node3D.new()
 	root.add_child(world)
 	var ground := StaticBody3D.new()

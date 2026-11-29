@@ -1,8 +1,6 @@
 extends TestCase
 ## M6: bots fly safely, fight and defend, all through PilotInput.
 
-const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
-const Bf := preload("res://aircraft/data/bf109_f4.gd")
 var terrain: TerrainWorld
 
 func _terrain() -> void:
@@ -27,7 +25,7 @@ func _bot(spec: AircraftSpec, team: int, pos: Vector3, heading: Vector3, skill :
 
 func test_bot_patrols_without_crashing() -> void:
 	await _terrain()
-	var b := await _bot(Spit.make(), 0, terrain.airfield_for_team(0).center + Vector3(0, 400, 0), Vector3(1, 0, 0))
+	var b := await _bot(Content.aircraft("spitfire_mk5"), 0, terrain.airfield_for_team(0).center + Vector3(0, 400, 0), Vector3(1, 0, 0))
 	var min_agl := 1e9
 	for i in 90 * TICKS_PER_SECOND:
 		await tree.physics_frame
@@ -39,8 +37,8 @@ func test_bot_patrols_without_crashing() -> void:
 
 func test_bot_shoots_down_straight_flyer() -> void:
 	await _terrain()
-	var hunter := await _bot(Spit.make(), 0, Vector3(0, 2000, 0), Vector3(1, 0, 0))
-	var prey := Aircraft.create(Bf.make(), law)
+	var hunter := await _bot(Content.aircraft("spitfire_mk5"), 0, Vector3(0, 2000, 0), Vector3(1, 0, 0))
+	var prey := Aircraft.create(Content.aircraft("bf109_f4"), law)
 	prey.team = 1
 	world.add_child(prey)
 	prey.ground_height_func = terrain.ground_height
@@ -59,8 +57,8 @@ func test_bot_shoots_down_straight_flyer() -> void:
 
 func test_bot_breaks_when_attacked() -> void:
 	await _terrain()
-	var b := await _bot(Spit.make(), 0, Vector3(0, 2000, 0), Vector3(1, 0, 0))
-	var attacker := Aircraft.create(Bf.make(), law)
+	var b := await _bot(Content.aircraft("spitfire_mk5"), 0, Vector3(0, 2000, 0), Vector3(1, 0, 0))
+	var attacker := Aircraft.create(Content.aircraft("bf109_f4"), law)
 	attacker.team = 1
 	world.add_child(attacker)
 	attacker.ground_height_func = terrain.ground_height
@@ -77,8 +75,8 @@ func test_bot_breaks_when_attacked() -> void:
 
 func test_bot_duel_is_resolved() -> void:
 	await _terrain()
-	var a := await _bot(Spit.make(), 0, Vector3(-1500, 2200, 0), Vector3(1, 0, 0), 0.7)
-	var b := await _bot(Bf.make(), 1, Vector3(1500, 2200, 200), Vector3(-1, 0, 0), 0.7)
+	var a := await _bot(Content.aircraft("spitfire_mk5"), 0, Vector3(-1500, 2200, 0), Vector3(1, 0, 0), 0.7)
+	var b := await _bot(Content.aircraft("bf109_f4"), 1, Vector3(1500, 2200, 200), Vector3(-1, 0, 0), 0.7)
 	var t := -1.0
 	var min_agl := 1e9
 	var causes := []
