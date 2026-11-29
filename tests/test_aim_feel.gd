@@ -73,3 +73,30 @@ func test_nose_lands_on_aim_after_turn() -> void:
 		note("turn at %+.0f deg/s, stop: nose %.2f deg off 2 s later" % [rate_dps, err])
 		check(err < 0.1, "nose %.2f deg off the aim 2 s after a %+.0f deg/s turn" % [err, rate_dps])
 		cleanup()
+
+func test_vertical_sweep_stops_cleanly() -> void:
+	# User feedback: when pitching up, the nose swung past the aim and dipped back just
+	# before settling. After a 20 deg/s upward sweep stops, the overshoot must be small and
+	# the nose must not dip below the aim afterwards.
+	var ac := spawn(Spit.make(), 2000.0, 110.0)
+	await run(1.0)
+	var aim := Vector3.FORWARD
+	for i in int(0.6 * TICKS_PER_SECOND):
+		if i % 2 == 0:
+			aim = aim.rotated(aim.cross(Vector3.UP).normalized(), deg_to_rad(20.0) * 2.0 / TICKS_PER_SECOND)
+			ac.pilot.aim_dir = aim
+		await tree.physics_frame
+	var past := 0.0
+	var dip := 0.0
+	for i in 2 * TICKS_PER_SECOND:
+		await tree.physics_frame
+		var local := aim * ac.global_basis
+		var below := rad_to_deg(atan2(local.y, -local.z))
+		past = maxf(past, -below)
+		if i > TICKS_PER_SECOND / 4:
+			dip = maxf(dip, below)
+	var final_err := rad_to_deg((-ac.global_basis.z).angle_to(aim))
+	note("20 deg/s pull-up stop: overshoot %.2f deg, later dip %.2f deg, end %.2f deg" % [past, dip, final_err])
+	check(past < 1.6, "nose swings %.2f deg past the aim" % past)
+	check(dip < 0.2, "nose dips %.2f deg below the aim after settling" % dip)
+	check(final_err < 0.15, "nose %.2f deg off at the end" % final_err)

@@ -44,6 +44,7 @@ static func make() -> AircraftSpec:
 
 	s.fuselage_cda = 0.162      # T: tools/tune_drag.gd vs the reference top speed
 	s.mach_crit = 0.70          # C: thin elliptical wing
+	s.control_rate = 10.0       # C: full deflection in ~0.1 s (pilot stick speed)
 	s.control_lock_ias_kmh = 620.0  # C: heavy ailerons at high speed are well documented
 
 	# Merlin 45. +16 lb boost (WEP): 1,470 hp at 9,250 ft (A). Military table is an estimate

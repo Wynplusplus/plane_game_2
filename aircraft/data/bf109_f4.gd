@@ -42,6 +42,7 @@ static func make() -> AircraftSpec:
 
 	s.fuselage_cda = 0.160      # T: tools/tune_drag.gd vs the reference top speed
 	s.mach_crit = 0.70
+	s.control_rate = 10.0       # C: full deflection in ~0.1 s (pilot stick speed)
 	s.control_lock_ias_kmh = 540.0  # C: stiff elevator at high speed is well documented
 
 	# DB 601E: 1,350 PS (1,332 hp) take-off/emergency (A). Rated altitude of the climb and

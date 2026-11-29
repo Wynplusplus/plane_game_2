@@ -42,6 +42,7 @@ static func make() -> AircraftSpec:
 
 	s.fuselage_cda = 0.138      # T: tools/tune_drag.gd vs the reference top speed
 	s.mach_crit = 0.72
+	s.control_rate = 10.0       # C: full deflection in ~0.1 s (pilot stick speed)
 	s.control_lock_ias_kmh = 700.0  # C: well-balanced controls
 
 	# V-1650-7, two-stage two-speed supercharger. WEP 1,720 hp at 6,200 ft low blower and

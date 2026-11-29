@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-29 · Mouse aim: dip when a vertical move stops (user feedback)
+- Reproduced: after an upward aim sweep stops, the nose swung ~2 deg past the aim, then
+  dipped below it before settling. Loops and big aim jumps were fine.
+- Causes: (1) the pitch trim term absorbed the steady pull (0.45 vs 1 g trim -0.06) and
+  froze there when the pull ended; (2) mouse aim moves once per rendered frame, so the aim
+  rate has to be measured between aim updates (otherwise the feed-forward collapsed every
+  other tick) and a stop detected after ~1.6 frames; (3) slow surface rate (0.2 s).
+- Fixes: elevator manoeuvre feed-forward (~rate/V, on a smoothed demand) so trim only
+  holds 1 g; aim rate measured per aim update with frame-adaptive stop detection and fast
+  release; pitch braking anticipation; control surfaces at full deflection in 0.1 s.
+- Result (20 deg/s pull-up, stop): overshoot 1.37 deg for ~0.1 s, no dip, 0.03 deg after
+  2 s; 15 deg pulls overshoot 0.03-0.05 deg. Test `test_vertical_sweep_stops_cleanly`.
+
 ## 2026-11-29 · Mouse aim: nose sometimes settled right of the aim (user feedback)
 - Reproduced: after a sideways sweep stops the nose stayed 0.3-0.7 deg past the aim in the
   turn direction for ~5 s (right after right turns). Causes: the bank from the aim's turn
