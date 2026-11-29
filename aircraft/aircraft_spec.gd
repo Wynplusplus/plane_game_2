@@ -113,6 +113,12 @@ extends Resource
 @export var prop_blades: int = 3
 @export var paint: Color = Color(0.42, 0.47, 0.36)
 
+@export_group("Matchmaking")
+## Battle rating: matches only mix aircraft within 1.0 of the highest BR in them. Steps of a
+## third, written x.0, x.3, x.7 (3.0, 3.3, 3.7, 4.0). The official matchmaker adjusts it from
+## statistics; this is the seed.
+@export var battle_rating: float = 3.0
+
 @export_group("Reference performance (public data, used by flight tests)")
 @export var ref_top_speed_kmh: float = 0.0
 @export var ref_top_speed_alt_m: float = 0.0
@@ -161,7 +167,17 @@ const LIMITS := {
 	"fuselage_height_ratio": [0.5, 2.5], "canopy_z": [-10.0, 10.0], "prop_blades": [2, 8],
 	"ref_top_speed_kmh": [0.0, 1200.0], "ref_top_speed_alt_m": [0.0, 15000.0],
 	"ref_top_speed_throttle": [0.0, 1.2], "ref_climb_ms": [0.0, 60.0],
+	"battle_rating": [1.0, 12.1],
 }
+
+## Battle ratings go in thirds, written with one decimal: x.0, x.3, x.7.
+static func is_br_step(br: float) -> bool:
+	var f := snappedf(br - floorf(br + 0.001), 0.1)
+	return is_equal_approx(f, 0.0) or is_equal_approx(f, 0.3) or is_equal_approx(f, 0.7) or is_equal_approx(f, 1.0)
+
+static func round_br(br: float) -> float:
+	var thirds := roundf(br * 3.0)
+	return floorf(thirds / 3.0) + [0.0, 0.3, 0.7][int(thirds) % 3]
 
 ## Fields stored in data files: every script-exported property, in declaration order.
 static func data_fields() -> Array[String]:
@@ -212,6 +228,8 @@ static func from_dict(d: Dictionary, errors: Array[String], gun_exists := Callab
 		errors.append("id: must be a short identifier (letters, digits, _)")
 	if s.display_name.strip_edges() == "" or s.display_name.length() > 48:
 		errors.append("display_name: 1-48 characters")
+	if not is_br_step(s.battle_rating):
+		errors.append("battle_rating: must end in .0, .3 or .7 (e.g. 3.3, 3.7, 4.0)")
 	if s.power_mil.is_empty():
 		errors.append("power_mil: needs at least one [altitude_m, hp] point")
 	for g: Array in s.guns:

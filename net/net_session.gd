@@ -21,8 +21,9 @@ extends Node
 signal connected
 signal connection_failed
 signal disconnected
+signal refused(reason: String)
 
-const PROTOCOL := 2              # bump when the messages change; clients must match
+const PROTOCOL := 3              # bump when the messages change; clients must match
 const DEFAULT_PORT := 24680
 const SNAPSHOT_EVERY := 4        # physics ticks (120 Hz) -> 30 Hz
 const DAMAGE_EVERY := 12         # ticks -> 10 Hz
@@ -45,6 +46,10 @@ static var session_token: String = ""
 const RECONNECT_GRACE := 120.0
 var _left: Dictionary = {}            # server: token -> {aircraft, team, match, time}
 var password: String = ""             # client: sent with the hello
+var join_token: String = ""           # client: invitation from the official matchmaker
+## Official battle server: only invited players (join token -> {team, aircraft, name, used_by}).
+var matchmade := false
+var match_tokens: Dictionary = {}
 var allow_downloads: bool = true      # client: may fetch the server's packs
 var server_info: Dictionary = {}      # client: the latest info from the server
 var _tick: int = 0
@@ -161,7 +166,7 @@ func _on_peer_disconnected(id: int) -> void:
 ## Client -> server: join with a name, the protocol version, the password and a token
 ## that identifies the player if they reconnect.
 @rpc("any_peer", "reliable")
-func _hello(pname: String, protocol: int, pw: String, token: String) -> void:
+func _hello(pname: String, protocol: int, pw: String, token: String, invite: String) -> void:
 	if not is_server:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -177,11 +182,22 @@ func _hello(pname: String, protocol: int, pw: String, token: String) -> void:
 	if battle.server_cfg.password != "" and pw != battle.server_cfg.password:
 		_refuse(id, "Wrong password.")
 		return
-	var clean := pname.strip_edges().left(24)
+	var clean := clean_text(pname, 24)
 	if clean == "":
 		clean = "Pilot %d" % (peers.size() + 1)
+	var invited: Dictionary = {}
+	if matchmade:
+		invited = match_tokens.get(invite, {})
+		if battle.world == null or invited.is_empty() or (invited.used_by != "" and invited.used_by != token):
+			_refuse(id, "This battle is for players sent by the official matchmaking.")
+			return
+		invited.used_by = token
+		clean = invited.name
 	peers[id] = {"name": clean, "team": _team_for_new_peer(), "ready": -1, "flown": -1, "queue": [],
 		"token": token.left(64), "address": address, "buckets": {}}
+	if not invited.is_empty():
+		peers[id].team = invited.team
+		peers[id].fixed = invited.aircraft
 	# Back within the grace period: the same team, and the aircraft back from the bot.
 	var back: Dictionary = _left.get(peers[id].token, {})
 	if not back.is_empty() and back.match == battle.match_index and is_instance_valid(back.aircraft) and back.aircraft.can_fight():
@@ -257,13 +273,22 @@ func _refuse(id: int, reason: String) -> void:
 func _info_for(id: int) -> Dictionary:
 	var cfg: ServerConfig = battle.server_cfg
 	var team: int = peers[id].team
+	var fixed: Variant = peers[id].get("fixed")
 	return {"name": cfg.name, "motd": cfg.motd, "manifest": Content.manifest(),
 		"map": battle.world.spec.id, "rules": battle.rules.to_config(), "match": battle.match_index,
-		"over": battle.rules.over, "team": team, "aircraft": cfg.allowed_aircraft(team),
-		"spawn_delay": cfg.spawn_delay}
+		"over": battle.rules.over, "team": team, "aircraft": [fixed] if fixed else cfg.allowed_aircraft(team),
+		"spawn_delay": 0.0 if fixed else cfg.spawn_delay}
 
 ## Called by the battle when a new match has been built: connect to its signals and send
 ## every player the new map.
+## Official battle server: the match is over; everyone goes back to the menu.
+func close_match(reason: String) -> void:
+	for id: int in peers.keys():
+		_refuse(id, reason)
+	peers.clear()
+	peer_aircraft.clear()
+	_left.clear()
+
 func server_match_started() -> void:
 	peer_aircraft.clear()
 	_last_damage.clear()
@@ -276,6 +301,8 @@ func server_match_started() -> void:
 
 func _wire_match() -> void:
 	var rules: MatchRules = battle.rules
+	if rules == null:
+		return
 	rules.event.connect(_broadcast_event)
 	rules.match_over.connect(_send_match_over)
 	for u: GroundUnit in rules.ground_units:
@@ -304,7 +331,7 @@ func _match_ready(index: int) -> void:
 	if not _allow(id, "req"):
 		_flood(id)
 		return
-	if index != battle.match_index:
+	if index != battle.match_index or battle.rules == null:
 		return
 	peers[id].ready = index
 	var rejoin: Variant = peers[id].get("rejoin")
@@ -336,9 +363,9 @@ func _request_spawn(spec_id: String, index: int) -> void:
 		_flood(id)
 		return
 	var p: Dictionary = peers[id]
-	if index != battle.match_index or p.ready != index or p.flown == index or battle.rules.over:
+	if battle.rules == null or index != battle.match_index or p.ready != index or p.flown == index or battle.rules.over:
 		return
-	var allowed: Array = battle.server_cfg.allowed_aircraft(p.team)
+	var allowed: Array = [p.fixed] if p.has("fixed") else battle.server_cfg.allowed_aircraft(p.team)
 	if not spec_id in allowed:
 		spec_id = allowed[0]
 	p.flown = index
@@ -484,6 +511,8 @@ func console_command(line: String) -> String:
 		return ""
 	var cmd := parts[0].to_lower()
 	var arg := parts[1].strip_edges() if parts.size() > 1 else ""
+	if battle.world == null and cmd in ["status", "players", "next", "map"]:
+		return "idle: waiting for a match from the matchmaker"
 	match cmd:
 		"status", "players":
 			var out := PackedStringArray(["map %s, match %d, %d players, %s left" % [battle.world.spec.id, battle.match_index, peers.size(), _clock(battle.rules.time_left)]])
@@ -530,12 +559,13 @@ static func _clock(t: float) -> String:
 func _on_connected() -> void:
 	connected.emit()
 	battle.hud.message = "Connected, waiting for the server ..."
-	_hello.rpc_id(1, player_name, PROTOCOL, password, session_token)
+	_hello.rpc_id(1, player_name, PROTOCOL, password, session_token, join_token)
 
 @rpc("authority", "reliable")
 func _refused(reason: String) -> void:
 	battle.hud.message = reason
 	close()
+	refused.emit(reason)
 
 ## Server -> client: who the server is, its packs, the current map and our team.
 @rpc("authority", "reliable")

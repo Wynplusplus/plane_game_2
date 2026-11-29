@@ -1,0 +1,22 @@
+# /etc/systemd/system/plane-game-2-battle@.service - one battle server per game port:
+#   systemctl enable --now plane-game-2-battle@24700 plane-game-2-battle@24702 plane-game-2-battle@24704
+[Unit]
+Description=Plane Game 2 official battle server on port %i
+After=network-online.target plane-game-2-matchmaker.service
+Wants=network-online.target
+
+[Service]
+User=planegame
+WorkingDirectory=/opt/plane-game-2/server
+ExecStart=/opt/plane-game-2/server/plane_game_2-server.x86_64 -- --dedicated=%i \
+    --matchmaker=http://127.0.0.1:8090 --secret-file=/etc/plane-game-2/secret.txt --no-console
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/planegame
+PrivateTmp=true
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

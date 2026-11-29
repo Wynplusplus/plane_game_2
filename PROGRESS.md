@@ -1,5 +1,22 @@
 # Progress
 
+## 2026-11-29 · Official battles (battle-rating matchmaking)
+- `battle_rating` per aircraft (thirds: x.0/x.3/x.7; validated), seeded by hand with help
+  from `tools/seed_br.gd` (speed, climb, wing loading, burst damage); shown in the hangar.
+- `matchmaker/matchmaker.py`: queue, BR windows (top BR - 1.0), start when full or after
+  60 s with bots, BR-sum team balance, version check, per-IP limits, expiry; battle
+  servers poll for work (HMAC-signed, timestamped), confirm readiness (players are told
+  only then) and report results; per-aircraft Elo strength from human-flown results; daily
+  BR step toward strength within 1.0 of the seed after 50 rated battles. 10 unittests.
+- Matchmade battle servers (`--matchmaker= --secret-file=`, `MatchClient`): idle until
+  assigned, invited players only (join token fixes team, aircraft, name), BR-window bots,
+  signed result, then idle again; dropped if nobody arrives in 90 s. Protocol 3.
+- Official battles page: aircraft with BR, queue status, automatic join, back to the
+  queue page after the battle.
+- `tools/mm_integration.sh`: matchmaker + 2 battle servers + 2 queued headless clients on
+  localhost; a one-minute battle was formed, played and recorded with strengths updated.
+- `deploy/` (systemd, Caddy, firewall) and `docs/official-server.md`.
+
 ## 2026-11-29 · R5 release engineering
 - Export presets: Linux, Windows, Linux dedicated server (content JSON included; tests,
   tools and the addon demo excluded). A `.pck` export checked locally: a dedicated server

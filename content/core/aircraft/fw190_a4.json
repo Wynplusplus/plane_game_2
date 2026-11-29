@@ -70,6 +70,7 @@
 	"ref_top_speed_throttle": 1.0,
 	"ref_climb_ms": 15.5,
 	"ref_sources": "Public references; see _about.",
+	"battle_rating": 4.0,
 	"_notes": {
 		"mass": "B: loaded weight ~3,850-4,000 kg. TODO-verify",
 		"length": "A",
@@ -114,6 +115,7 @@
 		"paint": "C: grey-green look",
 		"ref_top_speed_kmh": "B: ~650 km/h at combat power; figures from 625 to 670 km/h are quoted. TODO-verify",
 		"ref_top_speed_alt_m": "B",
-		"ref_climb_ms": "B: ~15 m/s initial. TODO-verify"
+		"ref_climb_ms": "B: ~15 m/s initial. TODO-verify",
+		"battle_rating": "C: seed from tools/seed_br.gd (speed, climb, turn, firepower), set by hand; the official matchmaker adjusts it from match statistics"
 	}
 }

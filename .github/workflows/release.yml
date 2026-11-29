@@ -30,7 +30,10 @@ jobs:
           v=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
           test "v$v" = "${GITHUB_REF_NAME}" || { echo "project.godot has $v, tag is ${GITHUB_REF_NAME}"; exit 1; }
       - name: Tests
-        run: GODOT=godot tools/test.sh
+        run: |
+          GODOT=godot tools/test.sh
+          (cd master && python3 -m unittest)
+          (cd matchmaker && python3 -m unittest)
       - name: Export
         run: |
           v="${GITHUB_REF_NAME#v}"

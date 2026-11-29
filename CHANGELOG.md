@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0 (2026-11-29)
+
+- **Official battles**: matchmaking by battle rating. Pick an aircraft and queue; battles
+  mix aircraft up to 1.0 BR below the highest in them, and bots fill empty places after a
+  minute. Every aircraft has a BR (Hurricane IIC 3.3, Spitfire Vb 3.7, Bf 109 F-4 3.7,
+  Fw 190 A-4 4.0, P-51D 4.3). The official matchmaker adjusts BRs slowly from battle
+  results (aircraft statistics only; players stay anonymous).
+- The matchmaker (`matchmaker/`), matchmade battle servers and deployment files
+  (`deploy/`, `docs/official-server.md`) for running the official server.
+- The hangar shows each aircraft's BR.
+- Network protocol 3: 0.10 can't play with 0.9 servers or clients.
+
 ## 0.9.1 (2026-11-29)
 
 - Fix: the release builds ignored scene paths on the command line, so the dedicated

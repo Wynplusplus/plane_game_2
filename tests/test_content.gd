@@ -36,6 +36,10 @@ func test_core_pack_loads_cleanly() -> void:
 	for id in ["spitfire_mk5", "bf109_f4", "p51d"]:
 		check(Content.has_aircraft(id), "missing aircraft " + id)
 	check(Content.has_map("coast") and Content.has_map("valley"), "missing maps")
+	check(Content.packs.core.aircraft.size() == 5, "core aircraft missing: %s" % [Content.packs.core.aircraft])
+	for br in [1.0, 3.3, 3.7, 4.0, 10.7]:
+		check(AircraftSpec.is_br_step(br), "valid BR %.1f refused" % br)
+	check(AircraftSpec.round_br(3.45) == 3.3 and AircraftSpec.round_br(3.55) == 3.7 and AircraftSpec.round_br(3.9) == 4.0, "BR rounding")
 	check(Content.packs.core.hash.length() == 64 and Content.packs.core.hash == Content.pack_hash("res://content/core"), "hash not stable")
 
 func test_every_aircraft_round_trips() -> void:
@@ -103,6 +107,7 @@ func test_invalid_content_is_rejected() -> void:
 		"gun outside the aircraft": {"guns": [{"gun": "mg17", "pos": [30, 0, 0], "rounds": 10}]},
 		"bad power table": {"power_mil": [[3000, 1000], [1000, 1100]]},
 		"wrong type": {"display_name": 5},
+		"battle rating off the grid": {"battle_rating": 3.5},
 	}
 	for label: String in cases:
 		var d := good.duplicate(true)

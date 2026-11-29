@@ -35,6 +35,12 @@ var next_map_override := ""
 var spectating := false
 var player_team := 0
 var status: ServerStatus
+## Official battle server: matches come from the matchmaker (one at a time, no rotation).
+var match_client: MatchClient
+var _assignment: Dictionary = {}
+var _no_show_in := -1.0
+const NO_SHOW_TIMEOUT := 90.0          # s for invited players to arrive before the match is dropped
+const MATCHMADE_RESULTS_TIME := 12.0
 var _announce: HTTPRequest
 var _announce_in := 0.0
 static var _console_thread: Thread
@@ -47,7 +53,8 @@ static func load_spec(id: String) -> AircraftSpec:
 func _options() -> Dictionary:
 	var o := {"map": "coast", "aircraft": "spitfire_mk5", "enemy_aircraft": "", "bots": 4, "runway_start": false, "skill": 0.55, "spectate": false,
 		"net": "offline", "address": "127.0.0.1", "port": NetSession.DEFAULT_PORT, "port_set": false, "player_name": "Pilot",
-		"config_path": "", "password": "", "spawn_delay": -1.0, "allow_downloads": true}
+		"config_path": "", "password": "", "spawn_delay": -1.0, "allow_downloads": true,
+		"matchmaker": "", "secret_file": "", "join_token": "", "official": false}
 	o.merge(config, true)
 	if config.has("port"):
 		o.port_set = true
@@ -85,6 +92,10 @@ func _options() -> Dictionary:
 			o.address = target.get_slice(":", 0)
 			if ":" in target:
 				o.port = int(target.get_slice(":", 1))
+		elif arg.begins_with("--matchmaker="):
+			o.matchmaker = arg.trim_prefix("--matchmaker=")
+		elif arg.begins_with("--secret-file="):
+			o.secret_file = arg.trim_prefix("--secret-file=")
 		elif arg.begins_with("--password="):
 			o.password = arg.trim_prefix("--password=")
 		elif arg == "--replay" or arg.begins_with("--replay="):
@@ -159,13 +170,16 @@ func _start_authoritative() -> void:
 	server_cfg.validate_content()
 	for w in server_cfg.warnings:
 		push_warning("server config: " + w)
+	if _opts.matchmaker != "":
+		_start_matchmade()
+		return
 	start_match(server_cfg.maps[0])
 	if _opts.net in ["host", "dedicated"]:
 		var err := net.host(server_cfg.port, server_cfg.max_players)
 		var text := "Hosting \"%s\" on port %d" % [server_cfg.name, server_cfg.port] if err == OK else "Could not host: %s" % error_string(err)
 		hud.flash(text)
 		print("net: " + text)
-		if err == OK:
+		if err == OK and _opts.matchmaker == "":
 			status = ServerStatus.new()
 			if status.start(ServerStatus.status_port(server_cfg.port), status_info) != OK:
 				push_warning("server: status port %d busy; the server won't show in browsers" % ServerStatus.status_port(server_cfg.port))
@@ -175,6 +189,78 @@ func _start_authoritative() -> void:
 				add_child(_announce)
 		if _opts.net == "dedicated" and err == OK:
 			_start_console()
+
+## Official battle server: host, then wait for matches from the matchmaker.
+func _start_matchmade() -> void:
+	var secret := FileAccess.get_file_as_string(_opts.secret_file).strip_edges()
+	if secret.length() < 16:
+		push_error("matchmade server: --secret-file must hold a secret of at least 16 characters")
+		get_tree().quit(1)
+		return
+	net.matchmade = true
+	var err := net.host(server_cfg.port, server_cfg.max_players)
+	if err != OK:
+		push_error("matchmade server: cannot host on port %d (%s)" % [server_cfg.port, error_string(err)])
+		get_tree().quit(1)
+		return
+	match_client = MatchClient.new()
+	match_client.url = _opts.matchmaker
+	match_client.secret = secret.to_utf8_buffer()
+	match_client.port = server_cfg.port
+	add_child(match_client)
+	match_client.assigned.connect(_on_assigned)
+	match_client.start_polling()
+	print("matchmade: battle server on port %d, waiting for matches from %s" % [server_cfg.port, _opts.matchmaker])
+	if _opts.net == "dedicated":
+		_start_console()
+
+func _on_assigned(a: Dictionary) -> void:
+	var allowed: Array[String] = []
+	for id: Variant in a.get("allowed", []):
+		if id is String and Content.has_aircraft(id):
+			allowed.append(id)
+	var map_id: String = a.get("map", "")
+	if allowed.is_empty() or not Content.has_map(map_id):
+		push_warning("matchmade: unusable assignment %s" % [a])
+		match_client.start_polling()
+		return
+	_assignment = a
+	server_cfg.aircraft_team0 = allowed
+	server_cfg.aircraft_team1 = allowed.duplicate()
+	server_cfg.team_size = clampi(int(a.get("team_size", 8)), 1, 16)
+	server_cfg.bot_skill = clampf(float(a.get("bot_skill", 0.55)), 0.05, 1.0)
+	server_cfg.rules = {"duration_min": clampf(float(a.get("duration_min", 25.0)), 0.5, 60.0)}
+	net.match_tokens.clear()
+	for p: Variant in a.get("players", []):
+		if p is Dictionary and p.get("join_token") is String and p.get("aircraft") in allowed:
+			net.match_tokens[p.join_token] = {"team": clampi(int(p.get("team", 0)), 0, 1), "aircraft": p.aircraft,
+				"name": NetSession.clean_text(str(p.get("name", "Pilot")), 24), "used_by": ""}
+	match_index += 1
+	start_match(map_id)
+	_no_show_in = NO_SHOW_TIMEOUT
+	match_client.ready_for(str(a.match_id))
+	print("matchmade: match %s on %s, BR %.1f, %d invited players" % [a.match_id, map_id, float(a.get("br", 0)), net.match_tokens.size()])
+
+## The result for the matchmaker: every pilot's aircraft, team and performance.
+func match_result(abandoned := false) -> Dictionary:
+	var pilots := []
+	if not abandoned and rules:
+		for ac: Aircraft in rules.pilots:
+			var p: Dictionary = rules.pilots[ac]
+			pilots.append({"aircraft": ac.spec.id, "team": p.team, "human": String(ac.name).begins_with("peer_"),
+				"kills": p.kills, "ground_kills": p.ground_kills, "alive": p.alive})
+	var res: Dictionary = rules.result if rules and not abandoned else {}
+	return {"match_id": str(_assignment.get("match_id", "")), "winner": int(res.get("winner", -1)),
+		"reason": "abandoned" if abandoned else str(res.get("reason", "")), "pilots": pilots}
+
+func _end_matchmade(abandoned: bool) -> void:
+	match_client.report(match_result(abandoned))
+	net.close_match("The battle is over." if not abandoned else "The battle was cancelled: the players did not arrive.")
+	_assignment = {}
+	_no_show_in = -1.0
+	await get_tree().create_timer(1.0).timeout
+	_clear_match()
+	match_client.start_polling()
 
 ## What server browsers see (status port replies).
 func status_info() -> Dictionary:
@@ -231,6 +317,16 @@ func _start_client() -> void:
 	net.connection_failed.connect(func(): hud.message = "Connection failed")
 	net.disconnected.connect(func(): hud.message = "Disconnected from the server" if hud.message == "" else hud.message)
 	net.password = _opts.password
+	net.join_token = _opts.join_token
+	if _opts.official:
+		# Official battles: back to the queue page when the server sends us home.
+		var back := func(_r = ""):
+			get_tree().create_timer(4.0).timeout.connect(func():
+				Content.restore_local()
+				load("res://ui/menu.gd").return_page = "official"
+				get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+		net.refused.connect(back)
+		net.disconnected.connect(back)
 	net.allow_downloads = _opts.allow_downloads
 	var err := net.join(_opts.address, _opts.port)
 	if err != OK:
@@ -301,7 +397,9 @@ func _clear_match() -> void:
 
 func _on_match_over(_result: Dictionary) -> void:
 	print("replay saved: ", net.save_replay())
-	if net.is_server:
+	if match_client:
+		get_tree().create_timer(MATCHMADE_RESULTS_TIME).timeout.connect(func(): if not _assignment.is_empty(): _end_matchmade(false))
+	elif net.is_server:
 		_next_match_in = server_cfg.results_time
 
 func _next_match() -> void:
@@ -550,6 +648,13 @@ var _perf_t := 0.0
 
 func _process(delta: float) -> void:
 	_poll_console()
+	if _no_show_in > 0.0:
+		_no_show_in -= delta
+		if not net.peer_aircraft.is_empty():
+			_no_show_in = -1.0
+		elif _no_show_in <= 0.0 and not _assignment.is_empty():
+			print("matchmade: nobody arrived for match %s" % _assignment.match_id)
+			_end_matchmade(true)
 	if "--perf-log" in OS.get_cmdline_user_args():
 		_perf_t += delta
 		if _perf_t > 5.0:

@@ -67,6 +67,7 @@
 	"ref_top_speed_throttle": 1.0,
 	"ref_climb_ms": 19.0,
 	"ref_sources": "Public references; see file header.",
+	"battle_rating": 3.7,
 	"_notes": {
 		"mass": "B: loaded weight ~2,900 kg. TODO-verify",
 		"length": "A",
@@ -94,6 +95,7 @@
 		"guns": "Armament (A): 1x MG 151/20 engine cannon (200 rounds), 2x MG 17 cowling (500 rpg).",
 		"ref_top_speed_kmh": "A: ~635 km/h",
 		"ref_top_speed_alt_m": "A",
-		"ref_climb_ms": "C: commonly quoted ~19-20 m/s initial. TODO-verify"
+		"ref_climb_ms": "C: commonly quoted ~19-20 m/s initial. TODO-verify",
+		"battle_rating": "C: seed from tools/seed_br.gd (speed, climb, turn, firepower), set by hand; the official matchmaker adjusts it from match statistics"
 	}
 }

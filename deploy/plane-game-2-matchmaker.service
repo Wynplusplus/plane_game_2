@@ -1,0 +1,24 @@
+# /etc/systemd/system/plane-game-2-matchmaker.service
+[Unit]
+Description=Plane Game 2 matchmaker (official battles)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=planegame
+WorkingDirectory=/opt/plane-game-2
+ExecStart=/usr/bin/python3 /opt/plane-game-2/matchmaker/matchmaker.py \
+    --content /opt/plane-game-2/content/core/aircraft \
+    --secret-file /etc/plane-game-2/secret.txt \
+    --public-address play.example.org \
+    --bind 127.0.0.1 --port 8090 \
+    --db /var/lib/plane-game-2/matchmaker.db
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/plane-game-2
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

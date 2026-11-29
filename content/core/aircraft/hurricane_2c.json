@@ -68,6 +68,7 @@
 	"ref_top_speed_throttle": 1.0,
 	"ref_climb_ms": 13.5,
 	"ref_sources": "Public references; see _about.",
+	"battle_rating": 3.3,
 	"_notes": {
 		"mass": "B: loaded weight of the IIC ~7,500 lb. TODO-verify",
 		"length": "A: 32 ft 3 in",
@@ -111,6 +112,7 @@
 		"paint": "C: dark earth / green look",
 		"ref_top_speed_kmh": "A: ~340 mph",
 		"ref_top_speed_alt_m": "A: ~21,700 ft",
-		"ref_climb_ms": "B: ~2,700 ft/min initial. TODO-verify"
+		"ref_climb_ms": "B: ~2,700 ft/min initial. TODO-verify",
+		"battle_rating": "C: seed from tools/seed_br.gd (speed, climb, turn, firepower), set by hand; the official matchmaker adjusts it from match statistics"
 	}
 }

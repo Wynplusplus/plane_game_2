@@ -67,9 +67,26 @@ func _ready() -> void:
 	_pages.bindings = _bindings_page()
 	_pages.multiplayer = _multiplayer_page()
 	_pages.welcome = _welcome_page()
+	_pages.official = _official_page()
 	for p in _pages.values():
 		add_child(p)
 	_show("main" if _settings.first_run_done or DisplayServer.get_name() == "headless" else "welcome")
+	if return_page != "":
+		_show(return_page)
+		return_page = ""
+	# --official-queue=<aircraft> [--official-url=<url>]: queue at once (tests, shortcuts).
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--official-url="):
+			_settings.battle.official_url = arg.trim_prefix("--official-url=")
+		elif arg.begins_with("--name="):
+			_settings.battle.player_name = arg.trim_prefix("--name=")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--official-queue=") and not _auto_queued:
+			_auto_queued = true
+			_show("official")
+			_pick_official(arg.trim_prefix("--official-queue="))
+			_queue.url = _settings.battle.get("official_url", "")
+			_queue.join(_official_pick, _settings.battle.get("player_name", "Pilot"))
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--menu-shot":
 			_show("hangar")
@@ -138,6 +155,7 @@ func _main_page() -> Control:
 	var box := VBoxContainer.new()
 	box.position = Vector2(56, 180)
 	box.add_theme_constant_override("separation", 12)
+	box.add_child(_button("Official battles", func(): _show("official")))
 	box.add_child(_button("Hangar / Battle", func(): _show("hangar")))
 	box.add_child(_button("Multiplayer", func(): _show("multiplayer")))
 	box.add_child(_button("Training", _training))
@@ -147,6 +165,95 @@ func _main_page() -> Control:
 	box.add_child(_button("Key bindings", func(): _show("bindings")))
 	box.add_child(_button("Quit", func(): get_tree().quit()))
 	return box
+
+## Official battles: matchmaking by battle rating on the official servers.
+func _official_page() -> Control:
+	var p := _panel(Rect2(300, 130, 900, 560))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	left.add_child(_label("Official battles", 22))
+	var intro := _label("Pick an aircraft. You are matched with aircraft up to 1.0 battle rating (BR) below the highest in the battle; bots fill empty places after a minute.", 14)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.custom_minimum_size = Vector2(440, 0)
+	left.add_child(intro)
+	for id: String in Content.aircraft_ids():
+		var b := _button("", func(): _pick_official(id))
+		b.toggle_mode = true
+		_official_buttons[id] = b
+		left.add_child(b)
+	cols.add_child(left)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 8)
+	right.custom_minimum_size = Vector2(340, 0)
+	right.add_child(_label("Matchmaker", 14))
+	var url := LineEdit.new()
+	url.text = _settings.battle.get("official_url", OFFICIAL_MATCHMAKER)
+	url.placeholder_text = "https://..."
+	right.add_child(url)
+	_official_status = _label("", 15)
+	_official_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_official_status.custom_minimum_size = Vector2(340, 90)
+	right.add_child(_official_status)
+	var join := _button("Join the queue", func():
+		_settings.battle.official_url = url.text.strip_edges()
+		_settings.save_settings()
+		_queue.url = url.text.strip_edges()
+		if _queue.url == "":
+			_official_status.text = "Enter the matchmaker's address first."
+			return
+		_official_status.text = "Joining ..."
+		_queue.join(_official_pick, _settings.battle.get("player_name", "Pilot")))
+	right.add_child(join)
+	right.add_child(_button("Leave the queue", func():
+		_queue.cancel()
+		_official_status.text = "Left the queue."))
+	right.add_child(_button("Back", func():
+		_queue.cancel()
+		_show("main")))
+	cols.add_child(right)
+	p.add_child(cols)
+	_queue = OfficialQueue.new()
+	add_child(_queue)
+	_queue.br_table.connect(func(t: Dictionary):
+		official_br = t
+		_refresh_official())
+	_queue.waiting.connect(func(st: Dictionary):
+		var wait := int(st.get("wait_s", 0))
+		_official_status.text = "In the queue: BR %.1f\n%d player(s) in your BR range\nwaiting %d:%02d (bots join after %d s)" % [
+			float(st.get("br", 0)), int(st.get("players", 0)), wait / 60, wait % 60, int(st.get("max_wait_s", 60))])
+	_queue.matched.connect(func(info: Dictionary):
+		_official_status.text = "Battle found - joining ..."
+		_settings.battle.address = str(info.address)
+		_settings.battle.port = int(info.port)
+		var battle := load("res://scenes/battle.gd")
+		if not _auto_queued:
+			_settings.save_settings()
+		battle.config = _settings.battle.duplicate()
+		battle.config.merge({"net": "client", "address": str(info.address), "port": int(info.port), "join_token": str(info.join_token),
+			"aircraft": str(info.aircraft), "spawn_delay": 0.0, "official": true}, true)
+		get_tree().change_scene_to_file("res://scenes/battle.tscn"))
+	_queue.failed.connect(func(r: String): _official_status.text = r)
+	p.visibility_changed.connect(func():
+		if p.visible:
+			_queue.url = url.text.strip_edges()
+			_queue.fetch_br())
+	_pick_official(_settings.battle.get("aircraft", Content.aircraft_ids()[0]))
+	return p
+
+func _pick_official(id: String) -> void:
+	if not Content.has_aircraft(id):
+		id = Content.aircraft_ids()[0]
+	_official_pick = id
+	_refresh_official()
+
+func _refresh_official() -> void:
+	for id: String in _official_buttons:
+		var spec := Content.aircraft(id)
+		var b: Button = _official_buttons[id]
+		b.text = "%s   BR %.1f" % [spec.display_name, official_br.get(id, spec.battle_rating)]
+		b.button_pressed = id == _official_pick
 
 ## First start: name and mouse feel, then training or straight to the menu.
 func _welcome_page() -> Control:
@@ -351,6 +458,17 @@ func _bindings_page() -> Control:
 	_refresh_bindings()
 	return p
 
+## Battle ratings from the official matchmaker (aircraft id -> BR), when fetched.
+static var official_br: Dictionary = {}
+## The official matchmaker's address (players can change it on the page).
+const OFFICIAL_MATCHMAKER := ""
+## Page to show when the menu opens (an official battle returns to its queue page).
+static var return_page := ""
+static var _auto_queued := false
+var _queue: OfficialQueue
+var _official_status: Label
+var _official_pick := ""
+var _official_buttons: Dictionary = {}
 var _browser: ServerBrowser
 var _server_list: ItemList
 var _servers: Array = []
@@ -510,8 +628,9 @@ func _select(id: String) -> void:
 		mil_hp = maxf(mil_hp, pt.y)
 	var pack := Content.aircraft_pack(id)
 	var from := "" if pack == "core" else "\n[color=#9ab]From pack \"%s\"[/color]" % Content.packs[pack].name
-	_card.text = "[font_size=24][b]%s[/b][/font_size]\n\nTop speed  %d km/h at %d m\nClimb  %.1f m/s\nMass  %d kg   Span  %.1f m\nPower  ~%d hp\nArmament  %s\nG limit  %.0f" % [
-		s.display_name, roundi(s.ref_top_speed_kmh), roundi(s.ref_top_speed_alt_m), s.ref_climb_ms,
+	var br: float = official_br.get(id, s.battle_rating)
+	_card.text = "[font_size=24][b]%s[/b][/font_size]   BR %.1f\n\nTop speed  %d km/h at %d m\nClimb  %.1f m/s\nMass  %d kg   Span  %.1f m\nPower  ~%d hp\nArmament  %s\nG limit  %.0f" % [
+		s.display_name, br, roundi(s.ref_top_speed_kmh), roundi(s.ref_top_speed_alt_m), s.ref_climb_ms,
 		roundi(s.mass), s.wingspan, roundi(mil_hp), gun_text, s.g_limit] + from
 
 func _start_battle(mode := "offline", password := "") -> void:

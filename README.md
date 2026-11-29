@@ -13,6 +13,8 @@ servers can add their own aircraft and maps.
 - Battles of two teams with one life per match, tickets, ground targets, enemy markers at
   close range, and landing on your airfield to repair, rearm and refuel.
 - Damage to wings, tail, controls, engine, fuel and pilot; fires and oil leaks.
+- Official battles: matchmaking by aircraft battle rating (BR), like the battle ratings in
+  other air combat games, with bots filling empty places.
 - Online play: a server browser with LAN discovery and an optional master server, chat, a
   scoreboard and reconnecting. Joining players download the server's custom content.
 - Training, replays, two maps (Channel Coast, Alpine Valley), and content packs for new
@@ -60,6 +62,8 @@ clicks **Host battle**, or runs a dedicated server: see [docs/hosting.md](docs/h
 - [docs/modding.md](docs/modding.md): content packs (aircraft, maps and guns as JSON).
 - [docs/hosting.md](docs/hosting.md): dedicated servers, `server.cfg`, the console, the
   master server.
+- [docs/official-server.md](docs/official-server.md): the official server with
+  battle-rating matchmaking (matchmaker, battle servers, deployment).
 
 ## Development
 
@@ -71,6 +75,8 @@ godot --headless --path . -- --dedicated --config=server.cfg
 godot --path . -- --join=192.168.1.10:24680 --name=Me
 tools/test.sh [filter]                           # headless tests (GODOT=<binary>; Flatpak by default)
 (cd master && python3 -m unittest)               # master server tests
+(cd matchmaker && python3 -m unittest)           # matchmaker tests
+tools/mm_integration.sh                          # official matchmaking end to end on localhost
 ```
 
 | Path | What |
@@ -83,6 +89,8 @@ tools/test.sh [filter]                           # headless tests (GODOT=<binary
 | `match/` | `MatchRules`, `GroundUnit` |
 | `net/` | `NetSession` (server-authoritative ENet), `Wire` (encoding), content transfer, server config, status port, browser |
 | `master/` | master server (Python, stdlib) |
+| `matchmaker/` | official matchmaking by battle rating (Python, stdlib + sqlite) |
+| `deploy/` | systemd units, Caddy and firewall for the official server |
 | `world/` | `TerrainWorld` built from a `MapSpec` |
 | `ui/`, `scenes/` | menus, HUD, battle, training |
 | `tests/` | headless tests |

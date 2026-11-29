@@ -22,3 +22,6 @@ jobs:
       - name: Master server tests
         working-directory: master
         run: python3 -m unittest -v
+      - name: Matchmaker tests
+        working-directory: matchmaker
+        run: python3 -m unittest -v

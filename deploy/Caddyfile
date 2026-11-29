@@ -1,0 +1,8 @@
+# Caddy terminates HTTPS (certificates are automatic) for the matchmaker and the master
+# server list. Replace the host names with yours.
+mm.example.org {
+	reverse_proxy 127.0.0.1:8090
+}
+list.example.org {
+	reverse_proxy 127.0.0.1:8080
+}

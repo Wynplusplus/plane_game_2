@@ -19,6 +19,7 @@
     <ul>
       <li>Battles of two teams with one life per match, tickets and ground targets</li>
       <li>Bots that fight, defend and fill the teams</li>
+      <li>Official battles with matchmaking by aircraft battle rating</li>
       <li>Online play on community servers with a server browser and LAN discovery</li>
       <li>Servers can add their own aircraft and maps, which players download on joining</li>
       <li>Damage to wings, tail, engine, fuel and pilot; landing to repair and rearm</li>
@@ -70,6 +71,11 @@
     <content_attribute id="social-chat">intense</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.10.0" date="2026-11-29">
+      <description>
+        <p>Official battles with battle-rating matchmaking; battle ratings for every aircraft.</p>
+      </description>
+    </release>
     <release version="0.9.1" date="2026-11-29">
       <description>
         <p>Fixes starting the dedicated server from the release builds; Esc menu in free flight.</p>
