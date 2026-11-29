@@ -113,3 +113,29 @@ func test_small_aim_step_is_quick() -> void:
 		note("3 deg step %s: within 0.5 deg after %.2f s" % [dir, t])
 		check(t > 0.0 and t < 0.9, "3 deg step took %.2f s" % t)
 		cleanup()
+
+func test_keys_fly_the_aircraft_when_aim_inactive() -> void:
+	# Flying on the keys (aim_active = false): the instructor must not steer toward the aim,
+	# only assist the key input.
+	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	ac.pilot.aim_dir = Vector3.RIGHT  # far off: would make the instructor turn hard
+	ac.pilot.aim_active = false
+	await run(2.0)
+	var heading := heading_deg(ac.linear_velocity)
+	note("aim inactive, no keys, aim 90 deg right: heading %.1f after 2 s" % heading)
+	check(absf(heading) < 3.0, "instructor steered toward an inactive aim (heading %.1f)" % heading)
+	ac.pilot.pitch = 1.0
+	await run(0.5)
+	note("pitch key held: pitch rate %.2f rad/s, g %.1f" % [ac.local_angular_velocity.x, ac.g_load])
+	check(ac.local_angular_velocity.x > 0.2, "pitch key did not pitch the aircraft")
+	check(ac.g_load < Spit.make().g_limit + 1.0, "G limit not applied on keys (%.1f g)" % ac.g_load)
+	# Release with the aim reset to the nose: no jump in the controls.
+	ac.pilot.pitch = 0.0
+	ac.pilot.aim_dir = -ac.global_basis.z
+	ac.pilot.aim_active = true
+	var worst := 0.0
+	for i in TICKS_PER_SECOND:
+		await tree.physics_frame
+		worst = maxf(worst, absf(ac.get_control_command("roll")) + absf(ac.get_control_command("yaw")))
+	note("after release: worst roll+yaw command %.2f" % worst)
+	check(worst < 1.0, "controls jumped when the aim resumed (%.2f)" % worst)

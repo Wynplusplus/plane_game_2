@@ -8,6 +8,10 @@ extends RefCounted
 var mouse_aim: bool = true
 ## World-space direction the pilot wants the nose to point (mouse-aim mode).
 var aim_dir: Vector3 = Vector3.FORWARD
+## Mouse-aim mode only: false while the pilot flies with the keys. The instructor then stops
+## steering toward aim_dir and only assists (rate damping, G/AoA limits) the key inputs -
+## like the reference game, where holding flight keys frees the mouse to look around.
+var aim_active: bool = true
 var pitch: float = 0.0
 var yaw: float = 0.0
 var roll: float = 0.0
@@ -20,6 +24,7 @@ var fire_secondary: bool = false
 func copy_from(other: PilotInput) -> void:
 	mouse_aim = other.mouse_aim
 	aim_dir = other.aim_dir
+	aim_active = other.aim_active
 	pitch = other.pitch
 	yaw = other.yaw
 	roll = other.roll

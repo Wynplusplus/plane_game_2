@@ -39,6 +39,9 @@ extends FlightAssist
 
 ## Set every tick by the aircraft.
 var instructor_enabled: bool = false
+## false: keys fly the aircraft; only rate assist and limits, no steering toward the aim.
+var aim_active: bool = true
+var _aim_was_active: bool = true
 var sideslip: float = 0.0
 var aim_direction: Vector3 = Vector3.FORWARD
 var ground_height: float = 0.0
@@ -65,11 +68,30 @@ var _ff_pitch: float = 0.0
 
 func update(delta: float) -> void:
 	enable_flight_assist = instructor_enabled
-	enable_target_direction = instructor_enabled
+	enable_target_direction = instructor_enabled and aim_active
+	# Steering resumes after key flying: the aim has been reset to the nose, so start the
+	# aim-rate measurement and the steering terms fresh (no feed-forward spike from the jump).
+	if aim_active and not _aim_was_active:
+		_reset_steering()
+	_aim_was_active = aim_active
 	enable_aoa_limiter = false
 	if instructor_enabled:
 		direction_target = _ground_safe_direction(aim_direction.normalized())
 	super.update(delta)
+
+func _reset_steering() -> void:
+	_last_target = Vector3.ZERO
+	_since_aim_change = 0.0
+	_raw_aim_rate_world = Vector3.ZERO
+	aim_rate = Vector3.ZERO
+	_aim_rate_slow = Vector3.ZERO
+	_yaw_integral = 0.0
+	_last_off = -1.0
+	_closing_rate = 0.0
+	override_weight = Vector3.ZERO
+	for pid: aero_PID in [direction_pitch_pid, direction_yaw_pid, direction_roll_pid]:
+		pid._integral_error = 0.0
+		pid._last_error = 0.0
 
 func _init() -> void:
 	# Outer loop: angle error (rad) -> rate demand (fraction of max_angular_rates).

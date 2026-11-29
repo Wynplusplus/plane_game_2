@@ -15,11 +15,20 @@ var camera: Camera3D
 var aim_basis := Basis()
 var look_offset := Vector2.ZERO
 var free_look: bool = false
+## Set by the controller while the flight keys are held: the mouse then moves the camera
+## only (free look), as in the reference game.
+var keys_free_look: bool = false
 var cockpit: bool = false
+var zoomed: bool = false
+const FOV := 70.0
+const ZOOM_FOV := 38.0
+const VIEW_FOLLOW_RATE := 18.0
+var _view_q := Quaternion.IDENTITY
+var snap_view: bool = false
 
 func _ready() -> void:
 	camera = Camera3D.new()
-	camera.fov = 70.0
+	camera.fov = FOV
 	camera.near = 0.2
 	camera.far = 40000.0
 	# Placed every rendered frame from the aircraft's interpolated transform already.
@@ -27,9 +36,10 @@ func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 
-func reset_to(direction: Vector3) -> void:
+func reset_to(direction: Vector3, snap := false) -> void:
 	aim_basis = Basis.looking_at(direction.normalized(), Vector3.UP)
 	look_offset = Vector2.ZERO
+	snap_view = snap_view or snap
 
 func aim_direction() -> Vector3:
 	return -aim_basis.z
@@ -43,14 +53,23 @@ func apply_mouse(relative: Vector2) -> void:
 	aim_basis = (aim_basis * Basis(Vector3.RIGHT, -relative.y * sensitivity)).orthonormalized()
 
 func _process(delta: float) -> void:
-	free_look = Input.is_action_pressed("free_look")
+	free_look = Input.is_action_pressed("free_look") or keys_free_look
+	zoomed = Input.is_action_pressed("zoom")
+	camera.fov = lerpf(camera.fov, ZOOM_FOV if zoomed else FOV, minf(1.0, delta * 10.0))
 	if not free_look:
 		look_offset = look_offset.lerp(Vector2.ZERO, minf(1.0, delta * 6.0))
 	_relevel(delta)
 	if target == null or not is_instance_valid(target):
 		return
 	var t := target.get_global_transform_interpolated()
-	var view := aim_basis * Basis(Vector3.UP, look_offset.x) * Basis(Vector3.RIGHT, look_offset.y)
+	var wanted := (aim_basis * Basis(Vector3.UP, look_offset.x) * Basis(Vector3.RIGHT, look_offset.y)).get_rotation_quaternion()
+	# Light smoothing so the camera swings (rather than jumps) back behind the aircraft when
+	# the aim is reset after flying on the keys; fast enough not to be felt as lag.
+	if _view_q == Quaternion.IDENTITY or snap_view:
+		_view_q = wanted
+		snap_view = false
+	_view_q = _view_q.slerp(wanted, 1.0 - exp(-delta * VIEW_FOLLOW_RATE))
+	var view := Basis(_view_q)
 	if cockpit:
 		camera.global_transform = Transform3D(view, t.origin + t.basis * Vector3(0, 0.75, 0.3))
 	else:

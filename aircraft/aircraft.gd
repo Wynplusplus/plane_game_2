@@ -51,6 +51,7 @@ func _physics_process(delta: float) -> void:
 	var assist := instructor()
 	assist.instructor_enabled = pilot.mouse_aim
 	assist.aim_direction = pilot.aim_dir
+	assist.aim_active = pilot.aim_active
 	assist.ground_height = ground_height_func.call(global_position)
 	assist.sideslip = sideslip_angle
 	control.set_control_input("pitch", pilot.pitch)

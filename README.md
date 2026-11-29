@@ -16,10 +16,16 @@ tools/test.sh [filter]                                # headless tests
 flatpak run org.godotengine.Godot --headless --path . --fixed-fps 120 -s res://tools/perf_report.gd
 ```
 
-Controls: mouse = aim (the instructor flies there) · W/S, A/D, Q/E = pitch/roll/yaw override
-(direct control in direct mode) · Shift/Ctrl = throttle (above 100 % = WEP) · F/G = flaps
-down/up · C (hold) = free look · V = chase/cockpit camera · M = mouse aim / direct ·
-1-3 = aircraft · R = restart · F3 = debug · F8 = save the last 15 s of flight to `recordings/` · Esc = release mouse.
+Controls (mouse + keyboard, modelled on the reference game's common setup):
+- mouse = aim (the instructor flies there); hold **C** = free look
+- **W/S** elevator (S = up), **A/D** ailerons, **Q/E** rudder. Holding any of them hands the
+  aircraft to the keys (instructor only assists) and frees the mouse to look around; on
+  release the aim continues from the nose.
+- **Shift/Ctrl** throttle (above 100 % = WEP) · **mouse wheel** flaps down/up (combat,
+  take-off, landing), **F** cycles flaps
+- **left mouse** guns · **Space** secondary weapons · **right mouse** zoom
+- **V** chase/cockpit · **M** mouse aim / direct · **1-3** aircraft · **R** restart ·
+  **F3** debug · **F8** save the last 15 s of flight to `recordings/` · **Esc** release mouse
 
 ## Layout
 | Path | What |

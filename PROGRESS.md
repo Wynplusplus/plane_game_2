@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-29 · Controls modelled on a reference mouse+keyboard setup video
+- User-provided reference: a player's mouse+keyboard setup video (narration via auto
+  captions, on-screen key overlay via extracted frames). Matched:
+  - holding W/S/A/D/Q/E hands the aircraft to the keys: the instructor stops steering and
+    only assists (rate damping, G/AoA limits); the mouse becomes a free camera; on release
+    the aim continues from the nose (PilotInput.aim_active, MouseAimRig.keys_free_look);
+  - flaps on the mouse wheel in steps (combat / take-off / landing), F cycles; G freed for
+    gear; Space = secondary weapons; right mouse = zoom;
+  - HUD "OVERLOAD nG" warning near the G limit; mode shows instructor / keys / direct.
+- Camera rotation lightly smoothed so it swings back behind the aircraft after key flying.
+
 ## 2026-11-29 · No wings-levelling in steep dives
 - Recording: 70 deg dive with the aim nearly on the nose; the instructor slowly rolled from
   inverted toward wings level and the nose drifted 1.4 deg below the aim. Levelling now

@@ -71,12 +71,17 @@ func _draw() -> void:
 		"TEMP %3d C%s" % [roundi(aircraft.engine.temperature), "" if aircraft.engine.running else "  ENGINE OUT"],
 	]
 	if aircraft.pilot.flaps > 0.01:
-		lines.append("FLAPS %d%%" % roundi(aircraft.pilot.flaps * 100.0))
-	lines.append("MODE %s" % ("mouse aim" if controller.mouse_aim else "direct"))
+		lines.append("FLAPS %s" % ["", "COMBAT", "TAKE-OFF", "LANDING"][controller.flap_step])
+	var mode := "direct"
+	if controller.mouse_aim:
+		mode = "keys" if controller.keys_active else "instructor"
+	lines.append("MODE %s" % mode)
 	var y := 40.0
 	for line: String in lines:
 		_text(Vector2(24, y), line, COL, 18)
 		y += 24.0
+	if aircraft.g_load > aircraft.spec.g_limit * 0.85:
+		_text(Vector2(size.x * 0.5 - 80, size.y * 0.18), "OVERLOAD %dG" % roundi(aircraft.g_load), COL_WARN, 24)
 	var assist := aircraft.instructor()
 	if controller.mouse_aim and assist.avoiding_ground > 0.0:
 		_text(Vector2(size.x * 0.5 - 50, size.y * 0.62), "PULL UP", COL_WARN, 26)
