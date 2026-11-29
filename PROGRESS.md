@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-29 · Nose "ruddered down" before reaching the aim: found with recordings
+- The user's F8 recordings showed quick small aim bursts (20-60 deg/s for ~0.1 s). The
+  rudder loop slammed to the stops for few-degree errors; the sideslip rolled the aircraft
+  (dihedral) to 16-29 deg of bank, and rudder applied while banked moves the nose
+  diagonally - down on screen. Synthetic smooth mouse moves never showed it.
+- `tools/score_recordings.sh` replays recordings and scores fine aim (nose error, bank,
+  rudder/aileron saturation, and "nose-dropping": nose below the aim and moving down while
+  the aim is not). Rudder gains 12/3 -> 10/2 (outer/inner): nose-dropping 0.5-0.9 % -> 0,
+  rudder at the stops 6-7 % -> 1-5 %, nose error rms +0.4 deg.
+- Two recordings are now fixtures (`tests/fixtures/`) with a regression test.
+
 ## 2026-11-29 · Flight recorder + replay; elevator feed-forward removed
 - User: the nose still "rudders down" just before reaching the aim in vertical turns. Not
   reproduced by synthetic mouse moves (vertical, diagonal, fast/slow, loops; scorecard in

@@ -71,13 +71,13 @@ func _init() -> void:
 	# Roll error is an angle here, not the addon's lateral acceleration.
 	direction_roll_pid = aero_PID.new(2.0, 0.0, 0.35)
 	direction_pitch_pid = aero_PID.new(4.5, 0.0, 0.05)
-	direction_yaw_pid = aero_PID.new(12.0, 0.0, 0.0)
+	direction_yaw_pid = aero_PID.new(10.0, 0.0, 0.0)
 	# Inner loop: body-rate error (rad/s) -> control surface command, see flight_assist().
 
 ## Inner rate loop (see flight_assist): proportional gains per axis (pitch, yaw, roll),
 ## trim integration rates, the rate-error window (rad/s) inside which trim integrates,
 ## and the trim authority.
-const RATE_P := Vector3(1.4, 3.0, 0.3)
+const RATE_P := Vector3(1.4, 2.0, 0.3)
 const RATE_I := Vector3(15.0, 2.0, 0.3)
 const TRIM_WINDOW := Vector3(0.25, 0.2, 0.3)
 const TRIM_LIMIT := 0.6

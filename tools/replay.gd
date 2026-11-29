@@ -1,6 +1,7 @@
 extends SceneTree
 ## Replays a flight recording (F8 in the test flight) through the simulation:
 ##   godot --headless --path . --fixed-fps 120 -s res://tools/replay.gd -- <csv> [from_s] [to_s]
+##   ... -- --score <csv>...   one summary line per recording (fine-aim quality metrics)
 ## Starts the aircraft in the recorded state at from_s, feeds the recorded aim and key
 ## overrides every tick, and prints recorded vs replayed nose-to-aim error in screen terms
 ## (x: + nose right of the circle, y: + nose above), plus the replayed control commands.
@@ -16,8 +17,30 @@ static func screen_err(aim: Vector3, nose: Vector3, cam_up: Vector3) -> Vector2:
 func _v(r: Dictionary, k: String) -> Vector3:
 	return Vector3(float(r[k + "_x"]), float(r[k + "_y"]), float(r[k + "_z"]))
 
+func _load(path: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return rows
+	var header := f.get_csv_line()
+	while not f.eof_reached():
+		var line := f.get_csv_line()
+		if line.size() != header.size():
+			continue
+		var r := {}
+		for i in header.size():
+			r[header[i]] = line[i]
+		if float(r["ias_kmh"]) >= 20.0:
+			rows.append(r)
+	return rows
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() > 0 and args[0] == "--score":
+		for path in args.slice(1):
+			print(FlightReplay.describe(path, await FlightReplay.score(self, path)))
+		quit()
+		return
 	if args.is_empty():
 		print("usage: -- <csv> [from_s] [to_s]")
 		quit(1)
