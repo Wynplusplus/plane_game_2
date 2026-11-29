@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.Wynplusplus.Contrail</id>
+  <id>io.github.Wynplusplus.plane_game_2</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>Contrail</name>
+  <name>Plane Game 2</name>
   <summary>Realistic WWII air combat against bots or online</summary>
   <developer id="io.github.wynplusplus">
     <name>Wynplusplus</name>
   </developer>
   <description>
     <p>
-      Contrail is a realistic air combat game set in 1941–45. Aircraft are flown by a full
+      Plane Game 2 is a realistic air combat game set in 1941–45. Aircraft are flown by a full
       aerodynamic model tuned to period performance data. You aim with the mouse and an
       instructor flies the aircraft where you point, or you fly it directly with keys,
       gamepad or HOTAS.
@@ -25,7 +25,7 @@
       <li>Training, replays and gamepad/HOTAS support</li>
     </ul>
   </description>
-  <launchable type="desktop-id">io.github.Wynplusplus.Contrail.desktop</launchable>
+  <launchable type="desktop-id">io.github.Wynplusplus.plane_game_2.desktop</launchable>
   <url type="homepage">https://github.com/Wynplusplus/plane_game_2</url>
   <url type="bugtracker">https://github.com/Wynplusplus/plane_game_2/issues</url>
   <url type="vcs-browser">https://github.com/Wynplusplus/plane_game_2</url>

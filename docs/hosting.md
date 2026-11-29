@@ -1,6 +1,6 @@
 # Hosting a server
 
-Contrail servers are **server-authoritative**. The server simulates the whole battle,
+Plane Game 2 servers are **server-authoritative**. The server simulates the whole battle,
 including flight models, bots, damage and rules. Players send only their controls. Bots
 fill the teams, and each joining player takes a bot's place. When a match ends, the results
 stay up for a while, then the next map in the rotation starts.
@@ -57,8 +57,8 @@ the player's `user://content_cache/`.
 
 | Install | Folder |
 |---|---|
-| Run from source / export on Linux | `~/.local/share/godot/app_userdata/Contrail/` |
-| Flatpak | `~/.var/app/<app id>/data/godot/app_userdata/Contrail/` |
-| Windows | `%APPDATA%\Godot\app_userdata\Contrail\` |
+| Run from source / export on Linux | `~/.local/share/godot/app_userdata/Plane Game 2/` |
+| Flatpak | `~/.var/app/<app id>/data/godot/app_userdata/Plane Game 2/` |
+| Windows | `%APPDATA%\Godot\app_userdata\Plane Game 2\` |
 
 Replays of every match on the server are saved in `user://replays/`.

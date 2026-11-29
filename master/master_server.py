@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contrail master server: the list behind the in-game server browser.
+"""Plane Game 2 master server: the list behind the in-game server browser.
 
 Game servers POST /announce {"port": <game port>, "status_port": <udp>} every 30 s. The
 master does not trust what they say: it sends a UDP status query to the announcing address
@@ -106,7 +106,7 @@ def clean_info(info):
 
 def make_handler(registry):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "ContrailMaster/1"
+        server_version = "PlaneGame2Master/1"
 
         def log_message(self, fmt, *args):  # quiet; errors still go to stderr
             pass
@@ -170,7 +170,7 @@ def main():
     ap.add_argument("--port", type=int, default=8080)
     args = ap.parse_args()
     httpd = serve(args.bind, args.port)
-    print("Contrail master server on %s:%d" % (args.bind, args.port), flush=True)
+    print("Plane Game 2 master server on %s:%d" % (args.bind, args.port), flush=True)
     httpd.serve_forever()
 
 

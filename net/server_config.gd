@@ -4,7 +4,7 @@ extends RefCounted
 ## battle options. Every value is checked; bad values fall back to the default with a
 ## warning. See docs/hosting.md for a commented example.
 
-var name := "Contrail server"
+var name := "Plane Game 2 server"
 var port := 24680
 var max_players := 16
 var password := ""

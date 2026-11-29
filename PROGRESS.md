@@ -220,7 +220,7 @@
   the original's live-tunable gains retuned for slower prop fighters (sensitivity 3 ->
   4.5, turn-rate gain 0.9 -> 1.8). Manual handoff as in the original's defaults (any key:
   instructor off on all axes, 1 s hold after the last input, 0.25 s ease back in).
-- Contrail's previous law kept as `LegacyInstructorAssist`; N switches in flight.
+- Plane Game 2's previous law kept as `LegacyInstructorAssist`; N switches in flight.
 - Scorecard (`tests/chase_scorecard.gd`), port vs legacy: step up 0.47/0.50 s, sideways
   0.35/0.81 s; flick bank 1.9-4.4 / 0.5-1.2 deg; 10 deg/s sweep: nose error 5.1 / 0.1 deg,
   bank wobble 14 / 0.8 deg; climb offset 0.08 / 0.04; after-turn 0.47 / 0.17; reversal

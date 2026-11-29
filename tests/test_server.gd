@@ -145,7 +145,7 @@ func test_server_config_validation() -> void:
 	var c := ServerConfig.load_file(CFG)
 	c.validate_content()
 	note("warnings: %s" % [c.warnings])
-	check(c.port == 24680 and c.name == "Contrail server" and c.team_size == 4, "bad values not replaced by defaults")
+	check(c.port == 24680 and c.name == "Plane Game 2 server" and c.team_size == 4, "bad values not replaced by defaults")
 	check(c.maps == ["coast"], "unknown maps not dropped: %s" % [c.maps])
 	check(c.rules.get("tickets") == 500.0, "tickets not read")
 	check(c.warnings.size() >= 5, "problems not reported")

@@ -1,8 +1,8 @@
 {
 	"id": "core",
-	"name": "Contrail core",
+	"name": "Plane Game 2 core",
 	"version": "1.0",
-	"author": "Contrail contributors",
+	"author": "Plane Game 2 contributors",
 	"description": "The built-in aircraft and maps.",
 	"format": 1
 }

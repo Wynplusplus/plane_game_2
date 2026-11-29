@@ -36,15 +36,15 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           godot --headless --path . --import
           mkdir -p export/linux export/windows export/server dist
-          godot --headless --path . --export-release "Linux" export/linux/contrail.x86_64
-          godot --headless --path . --export-release "Windows" export/windows/contrail.exe
-          godot --headless --path . --export-release "Linux Server" export/server/contrail-server.x86_64
-          godot --headless --path . --export-pack "Linux" "dist/contrail-$v.pck"
+          godot --headless --path . --export-release "Linux" export/linux/plane_game_2.x86_64
+          godot --headless --path . --export-release "Windows" export/windows/plane_game_2.exe
+          godot --headless --path . --export-release "Linux Server" export/server/plane_game_2-server.x86_64
+          godot --headless --path . --export-pack "Linux" "dist/plane_game_2-$v.pck"
           for d in linux windows server; do cp LICENSE THIRD_PARTY.md README.md "export/$d/"; done
           cp docs/server.example.cfg docs/hosting.md export/server/
-          (cd export/linux && tar czf "../../dist/contrail-$v-linux-x86_64.tar.gz" .)
-          (cd export/windows && zip -qr "../../dist/contrail-$v-windows-x86_64.zip" .)
-          (cd export/server && tar czf "../../dist/contrail-server-$v-linux-x86_64.tar.gz" .)
+          (cd export/linux && tar czf "../../dist/plane_game_2-$v-linux-x86_64.tar.gz" .)
+          (cd export/windows && zip -qr "../../dist/plane_game_2-$v-windows-x86_64.zip" .)
+          (cd export/server && tar czf "../../dist/plane_game_2-server-$v-linux-x86_64.tar.gz" .)
           (cd dist && sha256sum * > SHA256SUMS)
           cat dist/SHA256SUMS
       - name: Release notes
@@ -55,4 +55,4 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/* --title "Contrail ${GITHUB_REF_NAME}" --notes-file notes.md
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --title "Plane Game 2 ${GITHUB_REF_NAME}" --notes-file notes.md

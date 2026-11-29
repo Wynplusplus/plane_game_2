@@ -1,4 +1,4 @@
-# Plan: Air-RB-style combat flight game in Godot (working title "Contrail")
+# Plan: Air-RB-style combat flight game in Godot (working title "Plane Game 2")
 
 ## Context
 You want a realistic-battles style WWII air combat game in Godot. It uses the **Godot Aerodynamic Physics** addon

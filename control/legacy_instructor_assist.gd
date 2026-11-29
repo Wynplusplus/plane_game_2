@@ -1,6 +1,6 @@
 class_name LegacyInstructorAssist
 extends FlightAssist
-## Contrail's own mouse-aim instructor (before the wt-mouse-aim port; switchable with N).
+## Plane Game 2's own mouse-aim instructor (before the wt-mouse-aim port; switchable with N).
 ## A virtual pilot that flies the aircraft toward an aim direction.
 ##
 ## Built on the addon's FlightAssist target-direction autopilot (pitch/yaw/roll PIDs that

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://opps77vsgdo"
-path="res://.godot/imported/io.github.Wynplusplus.Contrail.svg-e9fcb1f9396f4e130e2e2215254741ca.ctex"
+uid="uid://e4hb1pooyn0g"
+path="res://.godot/imported/io.github.Wynplusplus.plane_game_2.svg-c00597c003ef4ed970e87f1217c19426.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://packaging/flathub/io.github.Wynplusplus.Contrail.svg"
-dest_files=["res://.godot/imported/io.github.Wynplusplus.Contrail.svg-e9fcb1f9396f4e130e2e2215254741ca.ctex"]
+source_file="res://packaging/flathub/io.github.Wynplusplus.plane_game_2.svg"
+dest_files=["res://.godot/imported/io.github.Wynplusplus.plane_game_2.svg-c00597c003ef4ed970e87f1217c19426.ctex"]
 
 [params]
 

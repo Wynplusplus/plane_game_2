@@ -32,7 +32,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_selected = _settings.battle.aircraft
 	_build_background()
-	var title := _label("CONTRAIL", 54)
+	var title := _label("PLANE GAME 2", 54)
 	title.position = Vector2(48, 30)
 	add_child(title)
 	var sub := _label("air combat 1941-45", 18)
@@ -132,7 +132,7 @@ func _welcome_page() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	col.add_child(_label("Welcome, pilot", 26))
-	var intro := _label("Contrail is a realistic WWII air combat game. You aim with the mouse and an instructor flies the aircraft where you point. Training shows you the basics in about ten minutes.", 15)
+	var intro := _label("Plane Game 2 is a realistic WWII air combat game. You aim with the mouse and an instructor flies the aircraft where you point. Training shows you the basics in about ten minutes.", 15)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.custom_minimum_size = Vector2(500, 0)
 	col.add_child(intro)

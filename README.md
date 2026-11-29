@@ -1,4 +1,4 @@
-# Contrail
+# Plane Game 2
 
 Realistic WWII air combat, 1941–45, built with Godot 4.7 and the Godot Aerodynamic Physics
 addon. Fly against bots offline, or online on community servers. Bots fill the teams, and
@@ -25,7 +25,7 @@ Status: version 0.9.0, the first public test release. What's done and what's nex
 
 - **Linux / Windows:** download the latest build from
   [Releases](https://github.com/Wynplusplus/plane_game_2/releases), unpack it and run
-  `contrail.x86_64` or `contrail.exe`.
+  `plane_game_2.x86_64` or `plane_game_2.exe`.
 - **Flatpak:** a Flathub build is being prepared (`packaging/flathub/`).
 - **From source:** install Godot 4.7.2 and run `godot --path .` in this folder.
 
@@ -92,6 +92,6 @@ Conventions for contributors: [CONTRIBUTING.md](CONTRIBUTING.md). Releases:
 
 ## License
 
-MIT (see `LICENSE`). Third-party components: `THIRD_PARTY.md`. Contrail is an original
+MIT (see `LICENSE`). Third-party components: `THIRD_PARTY.md`. Plane Game 2 is an original
 game. It doesn't use any other game's name, art, models, sounds, maps, UI or data
 (`docs/legal.md`).

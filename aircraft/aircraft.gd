@@ -47,7 +47,7 @@ static func create(aircraft_spec: AircraftSpec, instructor_law := "chase", gear_
 	aircraft._build()
 	return aircraft
 
-## Instructor laws: "chase" = port of wt-mouse-aim (default), "legacy" = Contrail's own.
+## Instructor laws: "chase" = port of wt-mouse-aim (default), "legacy" = Plane Game 2's own.
 const LAWS := ["chase", "legacy"]
 var law: String = "chase"
 

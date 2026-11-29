@@ -1,6 +1,6 @@
 # Content packs (aircraft, maps, guns)
 
-Contrail loads its aircraft, maps and extra gun types from **content packs**: folders of
+Plane Game 2 loads its aircraft, maps and extra gun types from **content packs**: folders of
 JSON files (plus optional PNG heightmaps). They hold data only. A pack can't contain or run
 code, so a server can hand its packs to every player who joins.
 
@@ -9,7 +9,7 @@ code, so a server can hand its packs to every player who joins.
 | Folder | What |
 |---|---|
 | `res://content/core/` | The built-in pack (shipped with the game). |
-| `user://content/<pack>/` | Your own packs. On Linux this is `~/.local/share/godot/app_userdata/Contrail/content/`; with the Flatpak, look under `~/.var/app/<app id>/data/`. |
+| `user://content/<pack>/` | Your own packs. On Linux this is `~/.local/share/godot/app_userdata/Plane Game 2/content/`; with the Flatpak, look under `~/.var/app/<app id>/data/`. |
 | `user://content_cache/<hash>/` | Packs downloaded from servers (managed by the game). |
 
 Packs load at start, `core` first. Everything is checked on load. A file with a mistake is

@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Contrail
+Name=Plane Game 2
 GenericName=Air combat game
 Comment=Realistic WWII air combat against bots or online
-Exec=contrail
-Icon=io.github.Wynplusplus.Contrail
+Exec=plane_game_2
+Icon=io.github.Wynplusplus.plane_game_2
 Terminal=false
 Categories=Game;Simulation;ActionGame;
 Keywords=flight;aircraft;combat;ww2;multiplayer;

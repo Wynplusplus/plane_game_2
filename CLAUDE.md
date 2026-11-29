@@ -1,4 +1,4 @@
-# Contrail: working conventions
+# Plane Game 2: working conventions
 
 Realistic-battles style WWII air combat in Godot 4.7 (GDScript) on the Godot Aerodynamic
 Physics addon. Plan and milestones: `docs/plan.md` (M0–M9, done) and `docs/release_plan.md`

@@ -3,7 +3,7 @@ extends TestCase
 ## around a moment the user reported (2.5 s before to 1.0 s after) - long replays drift
 ## chaotically from the recorded flight, so whole-recording metrics are too noisy to test.
 ## Symptom checked: "the nose drops just before reaching the aim". Checked against the legacy
-## law (Contrail's own, which these fixes went into); the wt-mouse-aim port's numbers are in
+## law (Plane Game 2's own, which these fixes went into); the wt-mouse-aim port's numbers are in
 ## its scorecard (tests/chase_scorecard.gd).
 
 const CASES := [

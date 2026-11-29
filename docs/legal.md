@@ -1,6 +1,6 @@
 # Legal notes
 
-- **Originality.** Contrail is an original game in the realistic air combat genre. It does not
+- **Originality.** Plane Game 2 is an original game in the realistic air combat genre. It does not
   use any other game's name, art, models, sounds, maps, UI layout or data files. Aircraft are
   real historical types; their numbers come from public references cited in `aircraft/data/`.
 - **Mouse-aim instructor.** US 9,011,152 may cover a mouse-aim control scheme where an

@@ -12,7 +12,7 @@ import master_server as ms
 
 
 class FakeGameServer:
-    """Answers status queries like a Contrail server."""
+    """Answers status queries like a Plane Game 2 server."""
     def __init__(self, info):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))

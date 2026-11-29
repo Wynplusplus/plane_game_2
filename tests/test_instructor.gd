@@ -4,7 +4,7 @@ extends TestCase
 
 
 func _init() -> void:
-	# These targets were written for Contrail's own law (now "legacy", switchable with N);
+	# These targets were written for Plane Game 2's own law (now "legacy", switchable with N);
 	# the wt-mouse-aim port has its own tests in test_chase_law.gd.
 	law = "legacy"
 

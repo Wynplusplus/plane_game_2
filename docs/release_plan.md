@@ -1,4 +1,4 @@
-# Plan: Contrail 1.0 — from playable prototype to released game
+# Plan: Plane Game 2 1.0 — from playable prototype to released game
 
 ## Context
 Milestones M0–M9 are done: flight model, instructor, weapons and damage, terrain map, match rules, bots,
@@ -137,7 +137,7 @@ embed scripts, so content packs are **JSON plus PNG files only**. They are parse
   - On a `v*` tag, export Linux x86_64, Windows x64 and the headless server with the Godot 4.7.2 export
     templates, and attach them to a GitHub Release with a changelog.
 - **Flathub:**
-  - App id `io.github.Wynplusplus.Contrail` (matches the GitHub repo owner, as Flathub requires).
+  - App id `io.github.Wynplusplus.plane_game_2` (matches the GitHub repo owner, as Flathub requires).
   - The manifest uses `org.godotengine.godot.BaseApp`, which Flathub uses to build Godot games from source. The
     project is exported to a `.pck` during the build, so there are no prebuilt binaries.
   - Add a `.desktop` file, an icon (made in code / SVG), and AppStream `metainfo.xml` with screenshots,
