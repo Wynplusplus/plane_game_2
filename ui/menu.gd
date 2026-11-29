@@ -12,7 +12,8 @@ const REBINDABLE := [
 	["fire_primary", "Fire guns"], ["fire_secondary", "Secondary weapons"],
 	["flaps_cycle", "Flaps (cycle)"], ["gear", "Landing gear"], ["brake", "Wheel brakes"],
 	["zoom", "Zoom"], ["free_look", "Free look"], ["camera_next", "Camera view"],
-	["control_mode", "Mouse aim / direct"],
+	["control_mode", "Mouse aim / direct"], ["scoreboard", "Scoreboard (hold)"],
+	["chat", "Chat (everyone)"], ["chat_team", "Chat (team)"], ["next_target", "Next aircraft (spectating)"],
 ]
 
 var _pages: Dictionary = {}

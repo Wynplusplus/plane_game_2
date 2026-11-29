@@ -26,6 +26,8 @@ var flap_step: int = 0
 var keys_active: bool = false
 ## Scripted fire (demo / tests).
 var demo_fire: bool = false
+## While typing (chat), keys don't fly the aircraft; the aim and throttle hold.
+var blocked: bool = false
 ## Seconds the instructor stays off after the last flight-key input (original: ManualHandoffTime).
 const MANUAL_HOLD := 1.0
 var _manual_hold: float = 0.0
@@ -77,9 +79,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if aircraft == null or not is_instance_valid(aircraft):
 		return
-	if Input.is_action_pressed("throttle_up"):
+	if Input.is_action_pressed("throttle_up") and not blocked:
 		throttle = minf(throttle + THROTTLE_RATE * delta, 1.1)
-	if Input.is_action_pressed("throttle_down"):
+	if Input.is_action_pressed("throttle_down") and not blocked:
 		throttle = maxf(throttle - THROTTLE_RATE * delta, 0.0)
 	flaps = FLAP_STEPS[flap_step]
 
@@ -88,6 +90,10 @@ func _physics_process(delta: float) -> void:
 	var key_pitch := curve(Input.get_axis("pitch_down", "pitch_up"))
 	var key_roll := curve(Input.get_axis("roll_right", "roll_left"))
 	var key_yaw := curve(Input.get_axis("yaw_right", "yaw_left"))
+	if blocked:
+		key_pitch = 0.0
+		key_roll = 0.0
+		key_yaw = 0.0
 	# Right stick moves the aim like the mouse.
 	var aim_stick := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 	if aim_stick != Vector2.ZERO:
@@ -119,9 +125,9 @@ func _physics_process(delta: float) -> void:
 	p.yaw = key_yaw
 	p.throttle = throttle
 	p.flaps = flaps
-	p.brake = 1.0 if Input.is_action_pressed("brake") else 0.0
-	p.fire_primary = Input.is_action_pressed("fire_primary") or demo_fire
-	p.fire_secondary = Input.is_action_pressed("fire_secondary")
+	p.brake = 1.0 if Input.is_action_pressed("brake") and not blocked else 0.0
+	p.fire_primary = (Input.is_action_pressed("fire_primary") and not blocked) or demo_fire
+	p.fire_secondary = Input.is_action_pressed("fire_secondary") and not blocked
 
 ## Response curve for analog inputs (keys are +-1 and unaffected): blends linear with cubic.
 static func curve(v: float) -> float:

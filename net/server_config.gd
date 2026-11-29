@@ -9,6 +9,8 @@ var port := 24680
 var max_players := 16
 var password := ""
 var motd := ""
+## Banned addresses, one per line (the console's "ban" adds to it).
+var ban_file := "user://bans.txt"
 ## Content packs offered to clients (ids); empty = every loaded pack.
 var packs: Array[String] = []
 ## Extra folder of packs to load on the server (each subfolder is a pack).
@@ -40,6 +42,7 @@ static func load_file(path: String) -> ServerConfig:
 	c.max_players = int(c._num(f, "server", "max_players", c.max_players, 1, 64))
 	c.password = c._text(f, "server", "password", "", 64)
 	c.motd = c._text(f, "server", "motd", "", 400)
+	c.ban_file = c._text(f, "server", "ban_file", c.ban_file, 400)
 	c.packs = c._ids(f, "content", "packs")
 	c.content_dir = c._text(f, "content", "dir", "", 400)
 	var maps := c._ids(f, "match", "maps")
@@ -68,6 +71,34 @@ func _known(ok: bool, what: String, id: String) -> bool:
 	if not ok:
 		warnings.append("unknown %s \"%s\" ignored" % [what, id])
 	return ok
+
+func load_bans() -> PackedStringArray:
+	var out := PackedStringArray()
+	for line in FileAccess.get_file_as_string(ban_file).split("\n"):
+		var t := line.strip_edges()
+		if t != "" and not t.begins_with("#"):
+			out.append(t)
+	return out
+
+func add_ban(address: String) -> void:
+	var bans := load_bans()
+	if address in bans:
+		return
+	bans.append(address)
+	var f := FileAccess.open(ban_file, FileAccess.WRITE)
+	if f:
+		f.store_string("\n".join(bans) + "\n")
+
+func remove_ban(address: String) -> bool:
+	var bans := load_bans()
+	var i := bans.find(address)
+	if i < 0:
+		return false
+	bans.remove_at(i)
+	var f := FileAccess.open(ban_file, FileAccess.WRITE)
+	if f:
+		f.store_string("\n".join(bans) + ("\n" if not bans.is_empty() else ""))
+	return true
 
 func allowed_aircraft(team: int) -> Array[String]:
 	var list := aircraft_team0 if team == 0 else aircraft_team1

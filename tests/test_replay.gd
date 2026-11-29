@@ -12,9 +12,12 @@ func test_record_and_play_back() -> void:
 	var path := "user://replays/test.replay"
 	check(original.net.save_replay(path) == path, "replay not saved")
 	# Positions at the last recorded frame, by aircraft name.
-	var last: Array = bytes_to_var(original.net._rec_frames[frames - 1])
+	var last: Array = Wire.decode_snapshot(original.net._rec_frames[frames - 1])
+	var names := {}
+	for a: Aircraft in original.rules.pilots:
+		names[a.get_meta("net_id")] = String(a.name)
 	for entry: Array in last[4]:
-		positions[entry[0]] = entry[1][0]
+		positions[names[entry[0]]] = entry[1][0]
 	original.free()
 	battle_script.config = {"net": "replay", "replay_path": path}
 	var viewer: Node = load("res://scenes/battle.tscn").instantiate()

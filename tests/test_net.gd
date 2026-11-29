@@ -97,3 +97,58 @@ func test_join_replicate_and_control() -> void:
 	var taken: bool = await _wait_for(func(): return server_own.has_node("BotController") or server_own.get_children().any(func(n): return n is BotController), 5.0)
 	check(taken, "no bot took over after the player left")
 	_stop()
+
+## A bad connection (simulated): ~80 ms each way, 30 ms jitter, 2 % loss. The own aircraft
+## must stay close to the server's while turning, and replicas must keep tracking.
+func test_latency_and_loss() -> void:
+	_start()
+	var joined: bool = await _wait_for(func(): return client.aircraft != null, 5.0)
+	check(joined, "client never got its aircraft")
+	if not joined:
+		_stop()
+		return
+	for n in [server.net, client.net]:
+		n.sim_delay = 0.08
+		n.sim_jitter = 0.03
+		n.sim_loss = 0.02
+	var own: Aircraft = client.aircraft
+	var server_own: Aircraft = server.world.get_node(NodePath(own.name))
+	var history := {}   # aircraft name -> Array of server positions, one per tick
+	var own_errs: Array[float] = []
+	var rep_errs: Array[float] = []
+	for i in int(8.0 * TICKS_PER_SECOND):
+		# A climbing turn that reverses every 2 s.
+		var t := i / float(TICKS_PER_SECOND)
+		var side := 1.0 if int(t / 2.0) % 2 == 0 else -1.0
+		own.pilot.aim_dir = (-own.global_basis.z + own.global_basis.x * 0.6 * side + Vector3.UP * 0.2).normalized()
+		await tree.physics_frame
+		for a: Aircraft in server.rules.pilots:
+			if is_instance_valid(a):
+				var h: Array = history.get(a.name, [])
+				h.append(a.global_position)
+				history[a.name] = h
+		if t < 2.0 or i % 12 != 0:
+			continue
+		var one_way: float = client.net.rtt * 0.5
+		# Own aircraft: the client runs ~one way ahead of the server's copy.
+		own_errs.append(own.global_position.distance_to(server_own.global_position + server_own.linear_velocity * one_way))
+		# Replicas show the server ~(interpolation delay + one way) in the past.
+		var back := int((NetSession.INTERP_DELAY + one_way) * TICKS_PER_SECOND)
+		for a: Aircraft in server.rules.pilots:
+			if a.name == own.name or not is_instance_valid(a):
+				continue
+			var r: Aircraft = client.world.get_node_or_null(NodePath(a.name))
+			var h: Array = history[a.name]
+			if r and h.size() > back:
+				rep_errs.append(r.global_position.distance_to(h[h.size() - 1 - back]))
+	own_errs.sort()
+	rep_errs.sort()
+	var own_med: float = own_errs[own_errs.size() / 2]
+	var own_max: float = own_errs[-1]
+	var rep_med: float = rep_errs[rep_errs.size() / 2]
+	var rep_max: float = rep_errs[-1]
+	note("rtt %.0f ms; own aircraft vs server (one way ahead): median %.1f m, worst %.1f m; replicas vs server (delay + one way back): median %.1f m, worst %.1f m" % [client.net.rtt * 1000.0, own_med, own_max, rep_med, rep_max])
+	check(client.net.rtt > 0.12 and client.net.rtt < 0.3, "rtt not measured (%.0f ms)" % (client.net.rtt * 1000.0))
+	check(own_max < 8.0, "own aircraft drifts %.0f m from the server under latency" % own_max)
+	check(rep_max < 8.0, "replicas off by %.0f m under latency" % rep_max)
+	_stop()

@@ -23,6 +23,47 @@ var message: String = ""
 var rules: MatchRules
 var _hit_player: AudioStreamPlayer
 var _feed: Array = []   # [text, expires_msec]
+## Line under the results ("R: new battle ..." offline; the server's countdown online).
+var results_hint := "R: new battle    Esc: menu"
+## Replays: no scoreboard on Tab (Tab picks the aircraft to follow).
+var allow_scoreboard := true
+
+signal chat_submitted(text: String, team_only: bool)
+const COL_CHAT := Color(1.0, 0.95, 0.75, 0.95)
+var _chat: Array = []   # [text, color, expires_msec]
+var _chat_edit: LineEdit
+var _chat_team := false
+
+## A chat line (from the server, or our own echo).
+func chat_line(from: String, team_only: bool, text: String) -> void:
+	var col := COL_FRIEND if team_only else COL_CHAT
+	_chat.append(["%s%s: %s" % ["[team] " if team_only else "", from, text], col, Time.get_ticks_msec() + 12000])
+	if _chat.size() > 30:
+		_chat.pop_front()
+
+func is_typing() -> bool:
+	return _chat_edit != null and _chat_edit.visible
+
+func open_chat(team_only: bool) -> void:
+	_chat_team = team_only
+	_chat_edit.placeholder_text = "Message to your team" if team_only else "Message to everyone"
+	_chat_edit.text = ""
+	_chat_edit.show()
+	_chat_edit.grab_focus()
+	if controller:
+		controller.blocked = true
+
+func _close_chat() -> void:
+	_chat_edit.hide()
+	_chat_edit.release_focus()
+	if controller:
+		controller.blocked = false
+
+func _on_chat_submit(text: String) -> void:
+	var t := text.strip_edges()
+	_close_chat()
+	if t != "":
+		chat_submitted.emit(t, _chat_team)
 
 func feed(text: String) -> void:
 	_feed.append([text, Time.get_ticks_msec() + 8000])
@@ -57,10 +98,28 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = ThemeDB.fallback_font
+	_chat_edit = LineEdit.new()
+	_chat_edit.max_length = 120
+	_chat_edit.custom_minimum_size = Vector2(420, 0)
+	_chat_edit.position = Vector2(24, 0)
+	_chat_edit.hide()
+	_chat_edit.text_submitted.connect(_on_chat_submit)
+	_chat_edit.gui_input.connect(func(e: InputEvent):
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+			_close_chat()
+			accept_event())
+	add_child(_chat_edit)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_debug"):
 		show_debug = not show_debug
+	elif rules != null and not is_typing() and chat_submitted.get_connections().size() > 0:
+		if event.is_action_pressed("chat"):
+			open_chat(false)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("chat_team"):
+			open_chat(true)
+			get_viewport().set_input_as_handled()
 
 func _process(_delta: float) -> void:
 	queue_redraw()
@@ -72,6 +131,7 @@ func _project(world_pos: Vector3) -> Variant:
 	return cam.unproject_position(world_pos)
 
 func _draw() -> void:
+	_draw_chat()
 	if aircraft == null or not is_instance_valid(aircraft) or rig == null:
 		_text(Vector2(24, 40), message, COL_WARN, 22)
 		return
@@ -200,6 +260,37 @@ func _draw_match() -> void:
 		_text(Vector2(w * 0.5 - 170, get_viewport_rect().size.y * 0.36), "RETURN TO THE BATTLE AREA  %d" % ceili(MatchRules.OUT_OF_BOUNDS_LIMIT - oob), COL_WARN, 22)
 	if rules.over:
 		_draw_results()
+	elif allow_scoreboard and Input.is_action_pressed("scoreboard") and not is_typing():
+		_draw_scoreboard()
+
+func _draw_chat() -> void:
+	var vp := get_viewport_rect().size
+	var y := vp.y * 0.62
+	_chat_edit.position.y = y + 8.0
+	var now := Time.get_ticks_msec()
+	var lines := _chat.filter(func(c): return is_typing() or now < c[2])
+	for c: Array in lines.slice(maxi(0, lines.size() - 8)):
+		y -= 20.0
+	for c: Array in lines.slice(maxi(0, lines.size() - 8)):
+		_text(Vector2(24, y), c[0], c[1], 15)
+		y += 20.0
+
+## Both teams' pilots while the scoreboard key is held.
+func _draw_scoreboard() -> void:
+	var vp := get_viewport_rect().size
+	var box := Rect2(vp.x * 0.5 - 330, vp.y * 0.5 - 220, 660, 440)
+	draw_rect(box, Color(0.05, 0.07, 0.1, 0.82))
+	for team in 2:
+		var x := box.position.x + 20 + team * 325
+		var col := COL_FRIEND if team == aircraft.team else COL_ENEMY
+		_text(Vector2(x, box.position.y + 34), "%s   %d tickets" % ["Blue" if team == 0 else "Red", rules.tickets[team]], col, 18)
+		_text(Vector2(x, box.position.y + 62), "Pilot                 K   G  Score", COL, 13)
+		var rows: Array = rules.pilots.values().filter(func(p): return p.team == team)
+		rows.sort_custom(func(a, b): return a.score > b.score)
+		var y := box.position.y + 62.0
+		for p: Dictionary in rows.slice(0, 16):
+			y += 20.0
+			_text(Vector2(x, y), "%-20s %2d  %2d  %5d%s" % [str(p.name).left(20), p.kills, p.ground_kills, p.score, "" if p.alive else "  †"], col if p.alive else col.darkened(0.45), 13)
 
 func _draw_results() -> void:
 	var r := rules.result
@@ -220,7 +311,7 @@ func _draw_results() -> void:
 		y += 22.0
 		var col := COL_FRIEND if p.team == aircraft.team else COL_ENEMY
 		_text(Vector2(box.position.x + 24, y), "%-20s  %5d  %6d  %5d%s" % [p.name, p.kills, p.ground_kills, p.score, "" if p.alive else "  †"], col, 15)
-	_text(Vector2(box.position.x + 24, box.end.y - 16), "R: new battle    Esc: menu", COL, 14)
+	_text(Vector2(box.position.x + 24, box.end.y - 16), results_hint, COL, 14)
 
 ## Top-view damage schematic: green -> yellow -> red, black = lost.
 func _draw_damage(c: Vector2) -> void:

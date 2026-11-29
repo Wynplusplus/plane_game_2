@@ -1,5 +1,23 @@
 # Progress
 
+## 2026-11-29 · R3 (part 1) netcode hardening, chat, scoreboard, admin
+- Compact wire format (`Wire`): snapshots with numeric aircraft ids, float positions,
+  16-bit rotation/velocities and damage only when it changed (all every 2 s): 16 aircraft
+  are 595 bytes (915 with damage), under one UDP packet. Inputs are 20 bytes with a
+  sequence number; malformed or out-of-range data is rejected. Replays use the same frames.
+- Measured round trip from input acknowledgements; the own aircraft is reconciled toward
+  the server's state extrapolated by the full round trip (it was half, which left a
+  steady ~12 m error at 200 ms). Simulated latency/jitter/loss for tests: at ~200 ms RTT,
+  30 ms jitter and 2 % loss the own aircraft stays within ~1 m of the server's copy and
+  replicas within ~2.5 m of the server's past state.
+- Server protection: per-peer rate limits (requests, chat, inputs; floods are dropped),
+  bans by address (`ban_file`), kick/ban/unban/say/next/map/status from the dedicated
+  server's console (stdin) or as "/commands" in the host's chat.
+- Chat to everyone (Enter) or the team (Y), cleaned of control characters; scoreboard on
+  Tab with scores synchronised every 2 s; spectating team mates after being shot down
+  (click for the next); teams balanced between matches; a dropped player who reconnects
+  within 2 minutes gets their aircraft back from the bot.
+
 ## 2026-11-29 · R2 per-server content, server config, map rotation
 - `server.cfg` (`ServerConfig`, `--config=`): name, port, max players, password, MOTD,
   content folder and pack list, map rotation, team size (bots fill), bot skill, results time,

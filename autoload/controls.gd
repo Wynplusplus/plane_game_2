@@ -27,6 +27,9 @@ const KEYS := {
 	"next_target": [KEY_TAB],
 	"replay_pause": [KEY_P],
 	"save_replay": [KEY_F9],
+	"scoreboard": [KEY_TAB],
+	"chat": [KEY_ENTER],
+	"chat_team": [KEY_Y],
 }
 
 const MOUSE_BUTTONS := {

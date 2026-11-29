@@ -12,7 +12,7 @@ extends Node
 ## Client: renders the server's world. Other aircraft are kinematic replicas placed by
 ## interpolating the snapshots ~100 ms in the past. The own aircraft is simulated locally
 ## from the local input (no input lag) and pulled toward the server's state, extrapolated
-## by half the round trip; large errors snap. Damage, crashes and kills only ever come from
+## by the measured round trip; large errors snap. Damage, crashes and kills only ever come from
 ## the server (the client's rounds are cosmetic).
 ##
 ## The node must sit at the same path below the multiplayer root on both sides (the battle
@@ -39,6 +39,11 @@ var peer_aircraft: Dictionary = {}    # server: peer id -> Aircraft (current mat
 ## index it has spawned in, queue: content chunks still to send}
 var peers: Dictionary = {}
 var player_name: String = "Pilot"
+## Identifies this game instance to a server, so a dropped connection can resume (the
+## aircraft is returned within RECONNECT_GRACE). Random per run, never shown.
+static var session_token: String = ""
+const RECONNECT_GRACE := 120.0
+var _left: Dictionary = {}            # server: token -> {aircraft, team, match, time}
 var password: String = ""             # client: sent with the hello
 var allow_downloads: bool = true      # client: may fetch the server's packs
 var server_info: Dictionary = {}      # client: the latest info from the server
@@ -50,13 +55,26 @@ var _buffers: Dictionary = {}         # aircraft name -> Array of [time, state]
 var _server_time: float = 0.0
 var _clock_offset: float = 0.0        # server time - local time, smoothed
 var _has_clock := false
+var _names_by_id: Dictionary = {}    # wire id -> aircraft node name
+var _input_seq := 0
+var _sent_at: Dictionary = {}         # seq % 256 -> [seq, local time]
+## Client: measured round trip (s) from input acknowledgements in the snapshots.
+var rtt := 0.0
+# Server.
+var _next_net_id := 0
+var _last_damage: Dictionary = {}     # wire id -> last damage state sent
+# Test aid: simulated network conditions for received unreliable messages.
+var sim_delay := 0.0
+var sim_jitter := 0.0
+var sim_loss := 0.0
+var _sim_queue: Array = []
 var _transfer := ContentTransfer.new()
 var _pending_packs: Array = []
 var _active_manifest: Array = []
 # Replays: the authoritative side records the snapshots it sends anyway (10 Hz, with
 # damage) plus joins, events and ground kills; playback feeds them through the client path.
 const REPLAY_EVERY := 12
-const REPLAY_VERSION := 2
+const REPLAY_VERSION := 3
 var recording: bool = false
 var _rec_header: Array = []
 var _rec_frames: Array[PackedByteArray] = []
@@ -69,6 +87,9 @@ var _pb_frame := 0
 var _pb_event := 0
 
 func _ready() -> void:
+	if session_token == "":
+		var c := Crypto.new()
+		session_token = c.generate_random_bytes(16).hex_encode()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -126,21 +147,29 @@ func _on_peer_disconnected(id: int) -> void:
 	peers.erase(id)
 	if not peer_aircraft.has(id):
 		return
-	# A bot takes over the aircraft (the pilot keeps their place in the results).
+	# A bot takes over the aircraft (the pilot keeps their place in the results); the
+	# player gets it back if they reconnect within RECONNECT_GRACE.
 	var ac: Aircraft = peer_aircraft[id]
 	peer_aircraft.erase(id)
 	if is_instance_valid(ac) and ac.can_fight():
 		battle.add_bot(ac)
+		if info.get("token", "") != "":
+			_left[info.token] = {"aircraft": ac, "team": ac.team, "match": battle.match_index, "time": _now()}
 	_broadcast_event("%s left the battle" % info.get("name", "A player"))
 	print("net: peer %d left; a bot flies %s" % [id, ac.name])
 
-## Client -> server: join with a name, the protocol version and the password.
+## Client -> server: join with a name, the protocol version, the password and a token
+## that identifies the player if they reconnect.
 @rpc("any_peer", "reliable")
-func _hello(pname: String, protocol: int, pw: String) -> void:
+func _hello(pname: String, protocol: int, pw: String, token: String) -> void:
 	if not is_server:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if peers.has(id):
+		return
+	var address := peer_address(id)
+	if address in battle.server_cfg.load_bans():
+		_refuse(id, "You are banned from this server.")
 		return
 	if protocol != PROTOCOL:
 		_refuse(id, "The server runs a different game version (protocol %d, yours %d)." % [PROTOCOL, protocol])
@@ -151,9 +180,64 @@ func _hello(pname: String, protocol: int, pw: String) -> void:
 	var clean := pname.strip_edges().left(24)
 	if clean == "":
 		clean = "Pilot %d" % (peers.size() + 1)
-	peers[id] = {"name": clean, "team": _team_for_new_peer(), "ready": -1, "flown": -1, "queue": []}
+	peers[id] = {"name": clean, "team": _team_for_new_peer(), "ready": -1, "flown": -1, "queue": [],
+		"token": token.left(64), "address": address, "buckets": {}}
+	# Back within the grace period: the same team, and the aircraft back from the bot.
+	var back: Dictionary = _left.get(peers[id].token, {})
+	if not back.is_empty() and back.match == battle.match_index and is_instance_valid(back.aircraft) and back.aircraft.can_fight():
+		peers[id].team = back.team
+		peers[id].flown = back.match
+		peers[id].rejoin = back.aircraft
+	_left.erase(peers[id].token)
 	_server_info.rpc_id(id, _info_for(id))
-	print("net: %s (peer %d) connected, team %d" % [clean, id, peers[id].team])
+	print("net: %s (peer %d, %s) connected, team %d" % [clean, id, address, peers[id].team])
+
+func peer_address(id: int) -> String:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet and enet.get_peer(id):
+		return enet.get_peer(id).get_remote_address()
+	return ""
+
+## Token buckets per peer and kind of message. Returns false if the peer sends too fast.
+const RATES := {"req": [20.0, 40.0], "chat": [0.6, 4.0], "input": [240.0, 480.0]}   # per s, burst
+func _allow(id: int, kind: String) -> bool:
+	if not peers.has(id):
+		return kind == "req"
+	var b: Dictionary = peers[id].buckets
+	var rate: Array = RATES[kind]
+	var now := _now()   # simulation time (real time on a running server)
+	var bucket: Array = b.get(kind, [rate[1], now])
+	bucket[0] = minf(rate[1], bucket[0] + (now - bucket[1]) * rate[0])
+	bucket[1] = now
+	b[kind] = bucket
+	if bucket[0] < 1.0:
+		return false
+	bucket[0] -= 1.0
+	return true
+
+## Too many messages: drop the peer.
+func _flood(id: int) -> void:
+	if peers.has(id) and not peers[id].get("kicked", false):
+		peers[id].kicked = true
+		_refuse(id, "Disconnected: too many messages.")
+
+## Between matches: move players so the teams differ by at most one human.
+func _balance_teams() -> void:
+	var n := [0, 0]
+	if not battle._opts.spectate:
+		n[0] += 1
+	for p: Dictionary in peers.values():
+		n[p.team] += 1
+	var ids := peers.keys()
+	ids.reverse()   # move the most recent joiners
+	for id: int in ids:
+		if absi(n[0] - n[1]) <= 1:
+			break
+		var big := 0 if n[0] > n[1] else 1
+		if peers[id].team == big:
+			peers[id].team = 1 - big
+			n[big] -= 1
+			n[1 - big] += 1
 
 func _team_for_new_peer() -> int:
 	var n := [0, 0]
@@ -167,7 +251,7 @@ func _refuse(id: int, reason: String) -> void:
 	_refused.rpc_id(id, reason)
 	print("net: refused peer %d: %s" % [id, reason])
 	get_tree().create_timer(0.5).timeout.connect(func():
-		if multiplayer.multiplayer_peer and is_server:
+		if multiplayer.multiplayer_peer and is_server and id in multiplayer.get_peers():
 			multiplayer.multiplayer_peer.disconnect_peer(id))
 
 func _info_for(id: int) -> Dictionary:
@@ -182,6 +266,9 @@ func _info_for(id: int) -> Dictionary:
 ## every player the new map.
 func server_match_started() -> void:
 	peer_aircraft.clear()
+	_last_damage.clear()
+	_left.clear()
+	_balance_teams()
 	_wire_match()
 	for id: int in peers:
 		peers[id].ready = -1
@@ -212,21 +299,41 @@ func _broadcast_event(text: String) -> void:
 @rpc("any_peer", "reliable")
 func _match_ready(index: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not is_server or not peers.has(id) or index != battle.match_index:
+	if not is_server or not peers.has(id):
+		return
+	if not _allow(id, "req"):
+		_flood(id)
+		return
+	if index != battle.match_index:
 		return
 	peers[id].ready = index
+	var rejoin: Variant = peers[id].get("rejoin")
+	peers[id].erase("rejoin")
 	var all := []
 	for a: Aircraft in battle.rules.pilots:
-		if is_instance_valid(a):
+		if is_instance_valid(a) and a != rejoin:
 			all.append(_describe(a))
 	var can_spawn: bool = not battle.rules.over and peers[id].flown != index
 	_welcome.rpc_id(id, all, battle.rules.ground_units.map(func(u): return u.is_destroyed), can_spawn)
+	if rejoin is Aircraft and is_instance_valid(rejoin) and rejoin.can_fight():
+		var ac: Aircraft = rejoin
+		for c in ac.get_children():
+			if c is BotController:
+				battle.bots.erase(c)
+				c.queue_free()
+		peer_aircraft[id] = ac
+		_add_aircraft.rpc_id(id, _describe(ac), true)
+		_broadcast_event("%s is back" % peers[id].name)
+		print("net: %s rejoined and flies %s again" % [peers[id].name, ac.name])
 
 ## Client -> server: fly this aircraft in the current match (once per match).
 @rpc("any_peer", "reliable")
 func _request_spawn(spec_id: String, index: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not is_server or not peers.has(id):
+		return
+	if not _allow(id, "req"):
+		_flood(id)
 		return
 	var p: Dictionary = peers[id]
 	if index != battle.match_index or p.ready != index or p.flown == index or battle.rules.over:
@@ -254,7 +361,12 @@ func aircraft_removed(ac: Aircraft) -> void:
 @rpc("any_peer", "reliable")
 func _request_pack(pack_id: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not is_server or not peers.has(id) or not Content.packs.has(pack_id):
+	if not is_server or not peers.has(id):
+		return
+	if not _allow(id, "req"):
+		_flood(id)
+		return
+	if not Content.packs.has(pack_id):
 		return
 	var queue: Array = peers[id].queue
 	if not queue.is_empty():
@@ -284,15 +396,141 @@ func _send_chunks() -> void:
 
 func _describe(a: Aircraft) -> Dictionary:
 	var info: Dictionary = battle.rules.pilots[a]
-	return {"name": String(a.name), "spec": a.spec.id, "team": a.team, "pilot": info.name,
+	return {"name": String(a.name), "id": _id_of(a), "spec": a.spec.id, "team": a.team, "pilot": info.name,
 		"state": _state(a), "destroyed": a.destroyed, "crashed": a.crashed}
+
+# ---- chat, scores, administration ----------------------------------------------------
+
+const CHAT_MAX := 120
+
+## Sends a chat line (client: to the server; host: handled here; "/command" from the host
+## runs a console command).
+func send_chat(text: String, team_only: bool) -> void:
+	if is_server:
+		_chat_from(1, text, team_only)
+	elif _connected():
+		_chat_request.rpc_id(1, text.left(CHAT_MAX), team_only)
+
+@rpc("any_peer", "reliable")
+func _chat_request(text: String, team_only: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_server or not peers.has(id):
+		return
+	if not _allow(id, "chat"):
+		_chat.rpc_id(id, "Server", false, "Slow down - chat is limited to a few lines at a time.")
+		return
+	_chat_from(id, text, team_only)
+
+static func clean_text(text: String, max_len := CHAT_MAX) -> String:
+	var out := ""
+	for ch in text.left(max_len):
+		if ch.unicode_at(0) >= 32 and ch.unicode_at(0) != 127:
+			out += ch
+	return out.strip_edges()
+
+func _chat_from(id: int, text: String, team_only: bool) -> void:
+	var clean := clean_text(text)
+	if clean == "":
+		return
+	if id == 1:
+		if clean.begins_with("/"):
+			battle.hud.chat_line("Server", false, console_command(clean.substr(1)))
+			return
+	var from: String = player_name if id == 1 else peers[id].name
+	var team: int = 0 if id == 1 else peers[id].team
+	for p in _ready_peers():
+		if not team_only or peers[p].team == team:
+			_chat.rpc_id(p, from, team_only, clean)
+	if not battle._opts.spectate and (not team_only or team == 0):
+		battle.hud.chat_line(from, team_only, clean)
+	print("chat: %s%s: %s" % ["[team %d] " % team if team_only else "", from, clean])
+
+@rpc("authority", "reliable")
+func _chat(from: String, team_only: bool, text: String) -> void:
+	battle.hud.chat_line(from, team_only, clean_text(text, 200))
+
+func _send_scores() -> void:
+	var rows := _pilot_rows()
+	for id in _ready_peers():
+		_scores.rpc_id(id, rows)
+
+@rpc("authority", "reliable")
+func _scores(rows: Array) -> void:
+	if battle.rules == null:
+		return
+	_apply_rows(rows)
+
+func _apply_rows(rows: Array) -> void:
+	var rules: MatchRules = battle.rules
+	for r: Array in rows:
+		var ac := battle.world.get_node_or_null(NodePath(r[0])) as Aircraft
+		if ac and rules.pilots.has(ac):
+			rules.pilots[ac].kills = r[1]
+			rules.pilots[ac].ground_kills = r[2]
+			rules.pilots[ac].score = r[3]
+			rules.pilots[ac].alive = r[4]
+
+func _find_peer(who: String) -> int:
+	for id: int in peers:
+		if str(id) == who or String(peers[id].name).to_lower() == who.to_lower():
+			return id
+	return 0
+
+## Server administration (the dedicated server's console, or "/..." in the host's chat).
+## Returns the reply text.
+func console_command(line: String) -> String:
+	var parts := line.strip_edges().split(" ", false, 1)
+	if parts.is_empty():
+		return ""
+	var cmd := parts[0].to_lower()
+	var arg := parts[1].strip_edges() if parts.size() > 1 else ""
+	match cmd:
+		"status", "players":
+			var out := PackedStringArray(["map %s, match %d, %d players, %s left" % [battle.world.spec.id, battle.match_index, peers.size(), _clock(battle.rules.time_left)]])
+			for id: int in peers:
+				var p: Dictionary = peers[id]
+				out.append("  %d  %-20s team %d  %s  %s" % [id, p.name, p.team, p.address, "flying" if peer_aircraft.has(id) else "-"])
+			return "\n".join(out)
+		"kick", "ban":
+			var id := _find_peer(arg)
+			if id == 0:
+				return "no player \"%s\"" % arg
+			if cmd == "ban":
+				battle.server_cfg.add_ban(peers[id].address)
+			var who: String = peers[id].name
+			_refuse(id, "You were %s by the server." % ("banned" if cmd == "ban" else "kicked"))
+			_broadcast_event("%s was %s" % [who, "banned" if cmd == "ban" else "kicked"])
+			return "%s %s" % [who, "banned" if cmd == "ban" else "kicked"]
+		"unban":
+			return "unbanned %s" % arg if battle.server_cfg.remove_ban(arg) else "%s is not banned" % arg
+		"say":
+			for id in _ready_peers():
+				_chat.rpc_id(id, "Server", false, clean_text(arg))
+			battle.hud.chat_line("Server", false, clean_text(arg))
+			return "said: " + arg
+		"next", "map":
+			if cmd == "map":
+				if not Content.has_map(arg):
+					return "unknown map \"%s\" (%s)" % [arg, ", ".join(Content.map_ids())]
+				battle.next_map_override = arg
+			battle.rules.time_left = 0.0
+			return "ending the match; next map %s" % (arg if cmd == "map" else battle.server_cfg.map_after(battle.world.spec.id))
+		"help":
+			return "commands: status, kick <name|id>, ban <name|id>, unban <address>, say <text>, next, map <id>, quit"
+		"quit":
+			get_tree().quit()
+			return "bye"
+	return "unknown command \"%s\" (try help)" % cmd
+
+static func _clock(t: float) -> String:
+	return "%d:%02d" % [int(maxf(t, 0.0)) / 60, int(maxf(t, 0.0)) % 60]
 
 # ---- client: connection, content, matches --------------------------------------------
 
 func _on_connected() -> void:
 	connected.emit()
 	battle.hud.message = "Connected, waiting for the server ..."
-	_hello.rpc_id(1, player_name, PROTOCOL, password)
+	_hello.rpc_id(1, player_name, PROTOCOL, password, session_token)
 
 @rpc("authority", "reliable")
 func _refused(reason: String) -> void:
@@ -365,6 +603,7 @@ func _enter_match() -> void:
 	_match_index = server_info.match
 	_own_name = ""
 	_buffers.clear()
+	_names_by_id.clear()
 	_has_clock = false
 	battle.match_index = _match_index
 	battle.start_match(server_info.map, server_info.rules, true)
@@ -383,22 +622,14 @@ func _welcome(all: Array, ground_destroyed: Array, can_spawn: bool) -> void:
 	if can_spawn:
 		battle.choose_aircraft(server_info.team, server_info.aircraft, server_info.spawn_delay, server_info.motd)
 	else:
+		battle.player_team = server_info.get("team", 0)
+		battle.spectate_next()
 		battle.hud.message = "You have flown in this battle; the next one starts after the results"
-		_watch_someone()
 
 ## Client -> server via the spawn screen.
 func request_spawn(spec_id: String) -> void:
 	if _connected() and not is_server:
 		_request_spawn.rpc_id(1, spec_id, _match_index)
-
-## Without an own aircraft, the camera follows a team mate (or anyone).
-func _watch_someone() -> void:
-	for ac: Aircraft in battle.rules.pilots:
-		if is_instance_valid(ac) and ac.team == server_info.get("team", 0):
-			battle.hud.aircraft = ac
-			battle.rig.target = ac
-			battle.rig.reset_to(-ac.global_basis.z, true)
-			return
 
 @rpc("authority", "reliable")
 func _add_aircraft(d: Dictionary, own: bool) -> void:
@@ -417,6 +648,7 @@ func _remove_aircraft(aircraft_name: String) -> void:
 
 func _spawn_replica(d: Dictionary) -> void:
 	var world: Node = battle.world
+	_names_by_id[int(d.get("id", 0))] = d.name
 	if world.has_node(NodePath(d.name)):
 		return
 	var own: bool = d.name == _own_name
@@ -439,13 +671,6 @@ func _spawn_replica(d: Dictionary) -> void:
 		ac.apply_crash(0.0)
 	if own:
 		battle.attach_player(ac)
-		ac.shot_down.connect(func(_a, _b, _c): _after_death())
-		ac.crashed_into_ground.connect(func(_a, _s): _after_death())
-
-func _after_death() -> void:
-	get_tree().create_timer(4.0).timeout.connect(func():
-		if is_instance_valid(battle) and battle.rules and not battle.rules.over:
-			battle.hud.message = "One life per battle: watching your team until the next one")
 
 # ---- per tick ------------------------------------------------------------------------
 
@@ -457,15 +682,21 @@ func _physics_process(delta: float) -> void:
 		_record_tick()
 	if not _connected():
 		return
+	_release_simulated()
 	_tick += 1
 	if is_server:
 		_send_chunks()
+		if _tick % 240 == 0 and battle.rules != null:
+			_send_scores()
+			for token: String in _left.keys():
+				if _now() - float(_left[token].time) > RECONNECT_GRACE:
+					_left.erase(token)
 		if _tick % SNAPSHOT_EVERY == 0 and battle.rules != null:
 			var targets := _ready_peers()
 			if not targets.is_empty():
-				var snap := _build_snapshot(_tick % DAMAGE_EVERY == 0)
+				var snap := _build_snapshot(_tick / 120.0, 1 if _tick % DAMAGE_EVERY == 0 else 0)
 				for id in targets:
-					_snapshot.rpc_id(id, snap)
+					_snapshot.rpc_id(id, snap, peers[id].get("seq", 0))
 	elif battle.rules != null:
 		_send_input()
 		_update_replicas()
@@ -476,54 +707,86 @@ func _state(a: Aircraft) -> Array:
 	var flags := (1 if a.destroyed else 0) | (2 if a.crashed else 0) | (4 if a.pilot.fire_primary else 0) | (8 if a.gear.down else 0)
 	return [a.global_position, a.global_basis.get_rotation_quaternion(), a.linear_velocity, a.angular_velocity, a.pilot.throttle, flags]
 
-func _build_snapshot(with_damage: bool) -> Array:
+## Short numeric id of an aircraft on the wire (also in replays).
+func _id_of(a: Aircraft) -> int:
+	if not a.has_meta("net_id"):
+		_next_net_id = (_next_net_id % 65000) + 1
+		a.set_meta("net_id", _next_net_id)
+	return a.get_meta("net_id")
+
+## damage_mode: 0 none, 1 aircraft whose damage changed (and all every 2 s), 2 all.
+func _build_snapshot(time: float, damage_mode: int) -> PackedByteArray:
 	var rules: MatchRules = battle.rules
 	var planes := []
+	var refresh := damage_mode == 2 or (damage_mode == 1 and _tick % 240 < SNAPSHOT_EVERY * 3)
 	for a: Aircraft in rules.pilots:
 		if not is_instance_valid(a):
 			continue
-		var entry := [String(a.name), _state(a)]
-		if with_damage:
-			entry.append(a.damage.export_state())
+		var id := _id_of(a)
+		var entry := [id, _state(a)]
+		if damage_mode > 0:
+			var d := a.damage.export_state()
+			if refresh or _last_damage.get(id) != d:
+				entry.append(d)
+				if damage_mode == 1:
+					_last_damage[id] = d
 		planes.append(entry)
-	return [_tick / 120.0, rules.time_left, rules.tickets[0], rules.tickets[1], planes, battle.match_index]
+	return Wire.encode_snapshot(time, rules.time_left, rules.tickets[0], rules.tickets[1], battle.match_index, planes)
 
 func _send_input() -> void:
 	var own := _own_aircraft()
 	if own == null:
 		return
-	var p := own.pilot
-	_pilot_input.rpc_id(1, [p.mouse_aim, p.aim_dir, p.aim_active, p.pitch, p.yaw, p.roll, p.throttle, p.flaps, p.gear_down, p.brake, p.fire_primary, p.fire_secondary])
+	_input_seq += 1
+	_sent_at[_input_seq % 256] = [_input_seq, _now()]
+	_pilot_input.rpc_id(1, Wire.encode_input(_input_seq, own.pilot))
 
 ## Client -> server, every tick, unreliable: the newest input wins.
 @rpc("any_peer", "unreliable_ordered")
-func _pilot_input(v: Array) -> void:
+func _pilot_input(b: PackedByteArray) -> void:
 	if not is_server:
 		return
-	var ac: Aircraft = peer_aircraft.get(multiplayer.get_remote_sender_id())
-	if ac == null or not is_instance_valid(ac) or v.size() != 12:
+	var id := multiplayer.get_remote_sender_id()
+	if not _allow(id, "input"):
+		_flood(id)
 		return
-	var p := ac.pilot
-	p.mouse_aim = v[0]
-	var aim: Vector3 = v[1]
-	p.aim_dir = aim.normalized() if aim.length() > 0.1 else p.aim_dir
-	p.aim_active = v[2]
-	p.pitch = clampf(v[3], -1, 1)
-	p.yaw = clampf(v[4], -1, 1)
-	p.roll = clampf(v[5], -1, 1)
-	p.throttle = clampf(v[6], 0, 1.1)
-	p.flaps = clampf(v[7], 0, 1)
-	p.gear_down = v[8]
-	p.brake = clampf(v[9], 0, 1)
-	p.fire_primary = v[10]
-	p.fire_secondary = v[11]
+	if _simulate(_pilot_input_from.bind(id, b)):
+		return
+	_pilot_input_from(id, b)
+
+func _pilot_input_from(id: int, b: PackedByteArray) -> void:
+	var ac: Aircraft = peer_aircraft.get(id)
+	if ac == null or not is_instance_valid(ac) or b.size() != Wire.INPUT_SIZE or not peers.has(id):
+		return
+	var seq := b.decode_u32(0)
+	if seq <= int(peers[id].get("seq", 0)):
+		return   # older than one already applied
+	peers[id].seq = seq
+	Wire.decode_input(b, ac.pilot)
 
 @rpc("authority", "unreliable_ordered")
-func _snapshot(s: Array) -> void:
-	if battle.rules == null or (s.size() > 5 and s[5] != _match_index):
+func _snapshot(b: PackedByteArray, ack: int) -> void:
+	if _simulate(_snapshot_received.bind(b, ack)):
+		return
+	_snapshot_received(b, ack)
+
+func _snapshot_received(b: PackedByteArray, ack: int) -> void:
+	var s := Wire.decode_snapshot(b)
+	if s.is_empty():
+		return
+	var sent: Variant = _sent_at.get(ack % 256)
+	if sent != null and sent[0] == ack:
+		var sample: float = _now() - float(sent[1])
+		rtt = sample if rtt <= 0.0 else lerpf(rtt, sample, 0.1)
+	_apply_snapshot(s)
+
+func _apply_snapshot(s: Array) -> void:
+	if battle.rules == null or s[5] != _match_index:
 		return   # not in a match yet, or a late snapshot of the previous one
-	var now := _now()
 	var server_time: float = s[0]
+	if _has_clock and server_time <= _server_time and playback.is_empty():
+		return   # arrived out of order
+	var now := _now()
 	var offset := server_time - now
 	_clock_offset = offset if not _has_clock else lerpf(_clock_offset, offset, 0.05)
 	_has_clock = true
@@ -534,7 +797,10 @@ func _snapshot(s: Array) -> void:
 	rules.tickets[1] = s[3]
 	var world: Node = battle.world
 	for entry: Array in s[4]:
-		var ac := world.get_node_or_null(NodePath(entry[0])) as Aircraft
+		var aname: Variant = _names_by_id.get(entry[0])
+		if aname == null:
+			continue
+		var ac := world.get_node_or_null(NodePath(aname)) as Aircraft
 		if ac == null:
 			continue
 		var state: Array = entry[1]
@@ -550,9 +816,33 @@ func _snapshot(s: Array) -> void:
 		else:
 			var buf: Array = _buffers.get(ac.name, [])
 			buf.append([server_time, state])
-			while buf.size() > 12:
+			while buf.size() > 16:
 				buf.pop_front()
 			_buffers[ac.name] = buf
+
+## Test aid: delay, jitter and drop received unreliable messages (inputs on the server,
+## snapshots on the client) as a real network would. Returns true if the message was
+## queued or dropped instead of handled now.
+func _simulate(handler: Callable) -> bool:
+	if sim_delay <= 0.0 and sim_loss <= 0.0:
+		return false
+	if randf() < sim_loss:
+		return true
+	_sim_queue.append([_now() + sim_delay + randf() * sim_jitter, handler])
+	return true
+
+func _release_simulated() -> void:
+	if _sim_queue.is_empty():
+		return
+	var now := _now()
+	var keep := []
+	var due := []
+	for q: Array in _sim_queue:
+		(due if q[0] <= now else keep).append(q)
+	_sim_queue = keep
+	due.sort_custom(func(x, y): return x[0] < y[0])
+	for q: Array in due:
+		(q[1] as Callable).call()
 
 func _own_aircraft() -> Aircraft:
 	if _own_name == "":
@@ -563,10 +853,9 @@ func _own_aircraft() -> Aircraft:
 func _reconcile(ac: Aircraft, s: Array) -> void:
 	if ac.crashed:
 		return
-	var latency := 0.05
-	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if enet and enet.get_peer(1):
-		latency = enet.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 2000.0
+	# The state is one way old when it arrives, and the server applied our input one way
+	# late: our aircraft is a full round trip ahead of it.
+	var latency := rtt if rtt > 0.0 else 0.1
 	var server_pos: Vector3 = s[0] + (s[2] as Vector3) * latency
 	var err := server_pos - ac.global_position
 	if err.length() > SNAP_DISTANCE:
@@ -662,13 +951,7 @@ func _match_over(result: Dictionary, rows: Array) -> void:
 	var rules: MatchRules = battle.rules
 	if rules == null:
 		return
-	for r: Array in rows:
-		var ac := battle.world.get_node_or_null(NodePath(r[0])) as Aircraft
-		if ac and rules.pilots.has(ac):
-			rules.pilots[ac].kills = r[1]
-			rules.pilots[ac].ground_kills = r[2]
-			rules.pilots[ac].score = r[3]
-			rules.pilots[ac].alive = r[4]
+	_apply_rows(rows)
 	rules.over = true
 	rules.result = result
 	rules.match_over.emit(result)
@@ -699,9 +982,7 @@ func _record_tick() -> void:
 	for a: Aircraft in battle.rules.pilots:
 		if not _rec_header.any(func(d): return d.name == String(a.name)) and not _rec_events.any(func(e): return e[1] == "add" and e[2].name == String(a.name)):
 			_rec_events.append([_rec_time(), "add", _describe(a)])
-	var snap := _build_snapshot(true)
-	snap[0] = _rec_time()
-	_rec_frames.append(var_to_bytes(snap))
+	_rec_frames.append(_build_snapshot(_rec_time(), 2))
 
 func save_replay(path := "") -> String:
 	if _rec_frames.is_empty():
@@ -745,15 +1026,15 @@ func start_playback(data: Dictionary) -> void:
 		_spawn_replica(d)
 	_pb_frame = 0
 	_pb_event = 0
-	var first: Array = bytes_to_var(data.frames[0])
+	var first: Array = Wire.decode_snapshot(data.frames[0])
 	playback_time = first[0]
-	_match_index = first[5] if first.size() > 5 else -1
+	_match_index = first[5]
 	_has_clock = false
 
 func playback_length() -> Vector2:
 	if not playback.has("_length"):
-		var a: Array = bytes_to_var(playback.frames[0])
-		var b: Array = bytes_to_var(playback.frames[playback.frames.size() - 1])
+		var a: Array = Wire.decode_snapshot(playback.frames[0])
+		var b: Array = Wire.decode_snapshot(playback.frames[playback.frames.size() - 1])
 		playback["_length"] = Vector2(a[0], b[0])
 	return playback["_length"]
 
@@ -780,7 +1061,7 @@ func _playback_step(delta: float) -> void:
 		_pb_event += 1
 	var frames: Array = playback.frames
 	while _pb_frame < frames.size():
-		var s: Array = bytes_to_var(frames[_pb_frame])
+		var s: Array = Wire.decode_snapshot(frames[_pb_frame])
 		if s[0] > playback_time + INTERP_DELAY:
 			break
 		_snapshot_local(s)
@@ -790,6 +1071,6 @@ func _playback_step(delta: float) -> void:
 
 ## The same handling as a received snapshot, with the playback clock as "now".
 func _snapshot_local(s: Array) -> void:
-	_snapshot(s)
+	_apply_snapshot(s)
 	_clock_offset = playback_time - _now()
 	_has_clock = true

@@ -28,6 +28,14 @@ var server_cfg: ServerConfig
 var match_index := 0
 var _opts := {}
 var _next_match_in := -1.0             # server: seconds until the next map starts
+## Server console: the next map (set by "map <id>"), instead of the rotation.
+var next_map_override := ""
+## After the own aircraft is lost, the camera follows team mates (click for the next).
+var spectating := false
+var player_team := 0
+static var _console_thread: Thread
+static var _console_lines: Array[String] = []
+static var _console_mutex := Mutex.new()
 
 static func load_spec(id: String) -> AircraftSpec:
 	return Content.aircraft(id)
@@ -104,6 +112,11 @@ func _ready() -> void:
 	net.player_name = _opts.player_name
 	add_child(net)
 	spawn_screen.chosen.connect(func(id: String): _opts.aircraft = id; net.request_spawn(id))
+	if _opts.net in ["host", "client", "dedicated"]:
+		hud.chat_submitted.connect(net.send_chat)
+		hud.results_hint = "The next battle starts shortly    Esc: leave"
+	if _opts.net == "replay":
+		hud.allow_scoreboard = false
 	match _opts.net:
 		"replay":
 			_start_replay()
@@ -141,6 +154,36 @@ func _start_authoritative() -> void:
 		var text := "Hosting \"%s\" on port %d" % [server_cfg.name, server_cfg.port] if err == OK else "Could not host: %s" % error_string(err)
 		hud.flash(text)
 		print("net: " + text)
+		if _opts.net == "dedicated" and err == OK:
+			_start_console()
+
+## Dedicated server: read commands from standard input on a thread (blocking reads), run
+## them on the main thread. Without a terminal (EOF) the thread just ends.
+func _start_console() -> void:
+	var args := OS.get_cmdline_user_args()
+	if _console_thread != null or DisplayServer.get_name() != "headless" or not Array(args).any(func(a): return a.begins_with("--dedicated")) or "--no-console" in args:
+		return
+	_console_thread = Thread.new()
+	_console_thread.start(func():
+		while true:
+			var line := OS.read_string_from_stdin(1024)
+			if line == "":
+				break
+			_console_mutex.lock()
+			_console_lines.append(line.strip_edges())
+			_console_mutex.unlock())
+	print("console: type \"help\" for commands")
+
+func _poll_console() -> void:
+	if _console_thread == null:
+		return
+	_console_mutex.lock()
+	var lines := _console_lines.duplicate()
+	_console_lines.clear()
+	_console_mutex.unlock()
+	for line in lines:
+		if line != "" and net.is_server and world != null:
+			print(net.console_command(line))
 
 func _start_client() -> void:
 	hud.message = "Connecting to %s:%d ..." % [_opts.address, _opts.port]
@@ -201,7 +244,9 @@ func start_match(map_id: String, rules_cfg := {}, mirror := false) -> void:
 func _clear_match() -> void:
 	if world == null:
 		return
+	hud.message = ""
 	net.recording = false
+	spectating = false
 	aircraft = null
 	hud.aircraft = null
 	hud.rules = null
@@ -220,7 +265,9 @@ func _on_match_over(_result: Dictionary) -> void:
 
 func _next_match() -> void:
 	match_index += 1
-	start_match(server_cfg.map_after(world.spec.id))
+	var next := next_map_override if next_map_override != "" else server_cfg.map_after(world.spec.id)
+	next_map_override = ""
+	start_match(next)
 
 func _spawn_teams() -> void:
 	var player_team := 0
@@ -302,12 +349,42 @@ func _follow_replay_target() -> void:
 
 func attach_player(ac: Aircraft) -> void:
 	aircraft = ac
+	player_team = ac.team
+	spectating = false
 	controller.attach(ac, rig)
 	controller.set_physics_process(true)
 	controller.set_process_unhandled_input(true)
 	hud.aircraft = ac
-	ac.shot_down.connect(func(_a, _att, cause): hud.message = "Shot down" + (" (%s)" % cause if cause != "" else ""))
-	ac.crashed_into_ground.connect(func(_a, s): hud.message = "Crashed" if s <= 0.0 else "Crashed at %d km/h" % roundi(s * 3.6))
+	ac.shot_down.connect(func(_a, _att, cause):
+		hud.message = "Shot down" + (" (%s)" % cause if cause != "" else "")
+		_spectate_later(ac))
+	ac.crashed_into_ground.connect(func(_a, s):
+		hud.message = "Crashed" if s <= 0.0 else "Crashed at %d km/h" % roundi(s * 3.6)
+		_spectate_later(ac))
+
+func _spectate_later(own: Aircraft) -> void:
+	get_tree().create_timer(4.0).timeout.connect(func():
+		if is_instance_valid(own) and own == aircraft and rules != null and not rules.over and not spectating:
+			spectate_next())
+
+## Camera to the next team mate still flying (anyone, if the team has none left).
+func spectate_next() -> void:
+	if rules == null:
+		return
+	var alive: Array = rules.pilots.keys().filter(func(a): return is_instance_valid(a) and a.can_fight())
+	var mates: Array = alive.filter(func(a): return a.team == player_team)
+	var pool: Array = mates if not mates.is_empty() else alive
+	if pool.is_empty():
+		return
+	var current: Variant = hud.aircraft
+	var i := pool.find(current)
+	var ac: Aircraft = pool[(i + 1) % pool.size()]
+	spectating = true
+	controller.set_physics_process(false)
+	hud.aircraft = ac
+	rig.target = ac
+	rig.reset_to(-ac.global_basis.z, true)
+	hud.message = "Watching %s - click for the next aircraft" % rules.pilots[ac].name
 
 func add_bot(ac: Aircraft) -> BotController:
 	var bot := BotController.new()
@@ -415,6 +492,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var path := net.save_replay()
 		hud.flash("Replay saved" if path != "" else "Replay not saved")
 		print("replay saved: ", path)
+	if spectating and event.is_action_pressed("fire_primary"):
+		spectate_next()
+		return
 	var over: bool = rules == null or rules.over
 	if event.is_action_pressed("reset_flight") and over and _opts.net == "offline":
 		get_tree().reload_current_scene()
@@ -422,6 +502,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_leave()
 
 func _process(delta: float) -> void:
+	_poll_console()
 	if _next_match_in > 0.0:
 		_next_match_in -= delta
 		if _next_match_in <= 0.0:
