@@ -44,9 +44,10 @@ func _ready() -> void:
 	_pages.settings = _settings_page()
 	_pages.bindings = _bindings_page()
 	_pages.multiplayer = _multiplayer_page()
+	_pages.welcome = _welcome_page()
 	for p in _pages.values():
 		add_child(p)
-	_show("main")
+	_show("main" if _settings.first_run_done or DisplayServer.get_name() == "headless" else "welcome")
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--menu-shot":
 			_show("hangar")
@@ -117,12 +118,46 @@ func _main_page() -> Control:
 	box.add_theme_constant_override("separation", 12)
 	box.add_child(_button("Hangar / Battle", func(): _show("hangar")))
 	box.add_child(_button("Multiplayer", func(): _show("multiplayer")))
+	box.add_child(_button("Training", _training))
 	box.add_child(_button("Watch last replay", func(): _start_battle("replay")))
 	box.add_child(_button("Free flight", _free_flight))
 	box.add_child(_button("Settings", func(): _show("settings")))
 	box.add_child(_button("Key bindings", func(): _show("bindings")))
 	box.add_child(_button("Quit", func(): get_tree().quit()))
 	return box
+
+## First start: name and mouse feel, then training or straight to the menu.
+func _welcome_page() -> Control:
+	var p := _panel(Rect2(340, 160, 560, 420))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	col.add_child(_label("Welcome, pilot", 26))
+	var intro := _label("Contrail is a realistic WWII air combat game. You aim with the mouse and an instructor flies the aircraft where you point. Training shows you the basics in about ten minutes.", 15)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.custom_minimum_size = Vector2(500, 0)
+	col.add_child(intro)
+	col.add_child(_label("Pilot name", 15))
+	var name_edit := LineEdit.new()
+	name_edit.text = _settings.battle.get("player_name", "Pilot")
+	name_edit.max_length = 24
+	col.add_child(name_edit)
+	col.add_child(_slider_row("Mouse sensitivity", 0.3, 3.0, 0.05, _settings.mouse_sensitivity, func(v): _settings.mouse_sensitivity = v))
+	var finish := func(train: bool):
+		_settings.battle.player_name = name_edit.text.strip_edges() if name_edit.text.strip_edges() != "" else "Pilot"
+		_settings.first_run_done = true
+		_settings.save_settings()
+		if train:
+			_training()
+		else:
+			_show("main")
+	col.add_child(_button("Start training", func(): finish.call(true)))
+	col.add_child(_button("Skip to the menu", func(): finish.call(false)))
+	p.add_child(col)
+	return p
+
+func _training() -> void:
+	_settings.save_settings()
+	get_tree().change_scene_to_file("res://scenes/training.tscn")
 
 func _hangar_page() -> Control:
 	var page := Control.new()
@@ -226,16 +261,31 @@ func _slider_row(text: String, lo: float, hi: float, step: float, value: float, 
 	return row
 
 func _settings_page() -> Control:
-	var p := _panel(Rect2(340, 130, 520, 600))
+	var p := _panel(Rect2(340, 110, 560, 680))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 5)
 	col.add_child(_slider_row("Mouse sensitivity", 0.3, 3.0, 0.05, _settings.mouse_sensitivity, func(v): _settings.mouse_sensitivity = v))
 	col.add_child(_slider_row("Field of view", 55.0, 90.0, 1.0, _settings.fov, func(v): _settings.fov = v))
 	col.add_child(_slider_row("Volume", 0.0, 1.0, 0.05, _settings.master_volume, func(v): _settings.master_volume = v))
 	col.add_child(_slider_row("Stick response curve", 0.0, 1.0, 0.05, _settings.joy_curve, func(v): _settings.joy_curve = v))
 	col.add_child(_slider_row("Stick deadzone", 0.0, 0.3, 0.01, _settings.joy_deadzone, func(v): _settings.joy_deadzone = v))
 	col.add_child(_slider_row("HOTAS throttle axis (-1 = off)", -1, 7, 1, _settings.joy_throttle_axis, func(v): _settings.joy_throttle_axis = int(v)))
-	for item: Array in [["Invert mouse Y", "invert_y"], ["Fullscreen", "fullscreen"], ["Shadows", "shadows"], ["Clouds", "clouds"]]:
+	col.add_child(_slider_row("3D resolution", 0.5, 1.0, 0.05, _settings.render_scale, func(v): _settings.render_scale = v))
+	var opts := HBoxContainer.new()
+	var msaa := OptionButton.new()
+	for m in [0, 2, 4, 8]:
+		msaa.add_item("Anti-aliasing off" if m == 0 else "Anti-aliasing %dx" % m, m)
+	msaa.selected = [0, 2, 4, 8].find(_settings.msaa)
+	msaa.item_selected.connect(func(i): _settings.msaa = [0, 2, 4, 8][i])
+	opts.add_child(msaa)
+	var units := OptionButton.new()
+	units.add_item("km/h, m")
+	units.add_item("mph, ft")
+	units.selected = 1 if _settings.units == "imperial" else 0
+	units.item_selected.connect(func(i): _settings.units = "imperial" if i == 1 else "metric")
+	opts.add_child(units)
+	col.add_child(opts)
+	for item: Array in [["Invert mouse Y", "invert_y"], ["Fullscreen", "fullscreen"], ["Vertical sync", "vsync"], ["Shadows", "shadows"], ["Clouds", "clouds"], ["Colour-blind team colours (blue / orange)", "colorblind"]]:
 		var c := CheckBox.new()
 		c.text = item[0]
 		var key: String = item[1]

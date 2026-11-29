@@ -21,6 +21,7 @@ var rig: MouseAimRig
 var controller: PlayerController
 var hud: Hud
 var spawn_screen: SpawnScreen
+var pause: PauseMenu
 var bots: Array[BotController] = []
 var net: NetSession
 ## Server/offline settings (offline: built from the options).
@@ -109,6 +110,13 @@ func _ready() -> void:
 	layer.add_child(hud)
 	spawn_screen = SpawnScreen.new()
 	layer.add_child(spawn_screen)
+	pause = PauseMenu.new()
+	pause.rig = rig
+	pause.pauses_game = _opts.net == "offline"
+	pause.leave_requested.connect(func():
+		get_tree().paused = false
+		_leave())
+	layer.add_child(pause)
 	net = NetSession.new()
 	net.name = "Net"
 	net.battle = self
@@ -531,11 +539,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	var over: bool = rules == null or rules.over
 	if event.is_action_pressed("reset_flight") and over and _opts.net == "offline":
 		get_tree().reload_current_scene()
-	elif event.is_action_pressed("ui_cancel") and (over or _opts.net == "client"):
-		_leave()
+	elif event.is_action_pressed("ui_cancel") and not pause.visible and not hud.is_typing():
+		if over:
+			_leave()
+		elif not spawn_screen.visible:
+			pause.open()
+		get_viewport().set_input_as_handled()
+
+var _perf_t := 0.0
 
 func _process(delta: float) -> void:
 	_poll_console()
+	if "--perf-log" in OS.get_cmdline_user_args():
+		_perf_t += delta
+		if _perf_t > 5.0:
+			_perf_t = 0.0
+			print("perf: %d fps, process %.1f ms, physics %.1f ms, %d aircraft, draw calls %d, objects %d" % [
+				Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, rules.pilots.size() if rules else 0,
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_COUNT)])
 	if status:
 		status.poll()
 	_announce_tick(delta)

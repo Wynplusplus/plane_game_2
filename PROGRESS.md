@@ -1,5 +1,21 @@
 # Progress
 
+## 2026-11-29 · R4 game completeness
+- Training (menu → Training, offered on first start): five guided steps with checked
+  goals - mouse aim through a ring, throttle/WEP, flying with the keys, shooting down a
+  drone, landing and stopping on the airfield; a crash restarts the step (R).
+- First-run welcome page (pilot name, mouse sensitivity, training or skip).
+- Pause menu on Esc in battles and training: resume, mouse sensitivity, FOV, volume, a
+  controls overview and leave. Offline it pauses; online the battle goes on.
+- Settings: vertical sync, anti-aliasing, 3D resolution scale, km/h-m or mph-ft, colour-
+  blind team colours (blue/orange). Settings loading checks every value's type and range,
+  so a damaged or hand-edited file can't break the game.
+- Take-off check: the "50 m drift" was the climb after lift-off; the roll itself stays
+  within 4 m of the centre line (now what the test checks).
+- Performance: 16 aircraft at the 144 fps vsync cap here (physics ~3.5 ms per frame);
+  `--perf-log` prints fps and frame times every 5 s.
+- Open: the mouse-aim patent question in `docs/legal.md` needs a decision before release.
+
 ## 2026-11-29 · R3 (part 2) server browser
 - Status port (game port + 1, `ServerStatus`): answers UDP queries with name, map,
   players, bots, password flag, protocol and version; rate limited per address.

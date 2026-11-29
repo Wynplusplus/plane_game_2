@@ -13,8 +13,19 @@ func test_battle_scene_runs() -> void:
 	check(scene.aircraft.spec.id == "p51d" and scene.aircraft.gear.on_ground() and not scene.aircraft.crashed, "player not parked on the runway")
 	check(rules.ground_units.size() > 10, "ground units missing")
 	check(not rules.over, "match ended immediately")
+	scene.pause.open()
+	check(tree.paused and scene.pause.visible, "pause menu did not pause the offline battle")
+	scene.pause.close()
+	check(not tree.paused and not scene.pause.visible, "pause menu did not resume")
 	battle_script.config = {}
 	scene.free()
+
+func test_settings_survive_a_bad_file() -> void:
+	var cfg := ConfigFile.new()
+	cfg.parse('[controls]\nmouse_sensitivity="fast"\ninvert_y=3\n[video]\nfov=1e9\nmsaa=3\n')
+	check(Settings._num(cfg, "controls", "mouse_sensitivity", 1.0) == 1.0, "text accepted as a number")
+	check(Settings._flag(cfg, "controls", "invert_y", false) == false, "number accepted as a flag")
+	check(Settings._num(cfg, "video", "fov", 70.0) == 1e9, "number not read")   # clamped by the caller
 
 static func _keys(action: String) -> Array:
 	return InputMap.action_get_events(action).filter(func(e): return e is InputEventKey).map(func(e): return OS.get_keycode_string(e.physical_keycode))

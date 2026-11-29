@@ -11,6 +11,12 @@ var fullscreen: bool = false
 var shadows: bool = true
 var clouds: bool = true
 var master_volume: float = 0.8
+var vsync: bool = true
+var msaa: int = 2                       # 0, 2, 4 or 8
+var render_scale: float = 1.0           # 0.5 .. 1 (3D resolution; the HUD stays sharp)
+var units: String = "metric"            # "metric" (km/h, m) or "imperial" (mph, ft)
+var colorblind: bool = false            # blue/orange teams instead of blue/red
+var first_run_done: bool = false
 ## Gamepad / HOTAS: deadzone, response curve (0 linear .. 1 strong expo), absolute
 ## throttle axis index (-1 = none; HOTAS throttles are often axis 2) and its inversion.
 var joy_deadzone: float = 0.08
@@ -29,20 +35,42 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return
-	mouse_sensitivity = cfg.get_value("controls", "mouse_sensitivity", mouse_sensitivity)
-	invert_y = cfg.get_value("controls", "invert_y", invert_y)
-	fov = cfg.get_value("video", "fov", fov)
-	fullscreen = cfg.get_value("video", "fullscreen", fullscreen)
-	shadows = cfg.get_value("video", "shadows", shadows)
-	clouds = cfg.get_value("video", "clouds", clouds)
-	master_volume = cfg.get_value("audio", "master_volume", master_volume)
-	joy_deadzone = cfg.get_value("joystick", "deadzone", joy_deadzone)
-	joy_curve = cfg.get_value("joystick", "curve", joy_curve)
-	joy_throttle_axis = cfg.get_value("joystick", "throttle_axis", joy_throttle_axis)
-	joy_throttle_invert = cfg.get_value("joystick", "throttle_invert", joy_throttle_invert)
-	var b: Dictionary = cfg.get_value("game", "battle", {})
-	battle.merge(b, true)
-	bindings = cfg.get_value("controls", "bindings", {})
+	# Every value is checked: a hand-edited or old file can't put a wrong type in here.
+	mouse_sensitivity = clampf(_num(cfg, "controls", "mouse_sensitivity", mouse_sensitivity), 0.1, 5.0)
+	invert_y = _flag(cfg, "controls", "invert_y", invert_y)
+	fov = clampf(_num(cfg, "video", "fov", fov), 40.0, 110.0)
+	fullscreen = _flag(cfg, "video", "fullscreen", fullscreen)
+	shadows = _flag(cfg, "video", "shadows", shadows)
+	clouds = _flag(cfg, "video", "clouds", clouds)
+	vsync = _flag(cfg, "video", "vsync", vsync)
+	msaa = int(_num(cfg, "video", "msaa", msaa))
+	if not msaa in [0, 2, 4, 8]:
+		msaa = 2
+	render_scale = clampf(_num(cfg, "video", "render_scale", render_scale), 0.5, 1.0)
+	master_volume = clampf(_num(cfg, "audio", "master_volume", master_volume), 0.0, 1.0)
+	joy_deadzone = clampf(_num(cfg, "joystick", "deadzone", joy_deadzone), 0.0, 0.5)
+	joy_curve = clampf(_num(cfg, "joystick", "curve", joy_curve), 0.0, 1.0)
+	joy_throttle_axis = clampi(int(_num(cfg, "joystick", "throttle_axis", joy_throttle_axis)), -1, 15)
+	joy_throttle_invert = _flag(cfg, "joystick", "throttle_invert", joy_throttle_invert)
+	var u: Variant = cfg.get_value("hud", "units", units)
+	units = u if u in ["metric", "imperial"] else "metric"
+	colorblind = _flag(cfg, "hud", "colorblind", colorblind)
+	first_run_done = _flag(cfg, "game", "first_run_done", first_run_done)
+	var b: Variant = cfg.get_value("game", "battle", {})
+	if b is Dictionary:
+		for k: Variant in b:
+			if k is String and (not battle.has(k) or typeof(b[k]) == typeof(battle[k])):
+				battle[k] = b[k]
+	var bnd: Variant = cfg.get_value("controls", "bindings", {})
+	bindings = bnd if bnd is Dictionary else {}
+
+static func _num(cfg: ConfigFile, s: String, k: String, default: float) -> float:
+	var v: Variant = cfg.get_value(s, k, default)
+	return float(v) if (v is float or v is int) and is_finite(float(v)) else default
+
+static func _flag(cfg: ConfigFile, s: String, k: String, default: bool) -> bool:
+	var v: Variant = cfg.get_value(s, k, default)
+	return v if v is bool else default
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -53,6 +81,12 @@ func save_settings() -> void:
 	cfg.set_value("video", "shadows", shadows)
 	cfg.set_value("video", "clouds", clouds)
 	cfg.set_value("audio", "master_volume", master_volume)
+	cfg.set_value("video", "vsync", vsync)
+	cfg.set_value("video", "msaa", msaa)
+	cfg.set_value("video", "render_scale", render_scale)
+	cfg.set_value("hud", "units", units)
+	cfg.set_value("hud", "colorblind", colorblind)
+	cfg.set_value("game", "first_run_done", first_run_done)
 	cfg.set_value("joystick", "deadzone", joy_deadzone)
 	cfg.set_value("joystick", "curve", joy_curve)
 	cfg.set_value("joystick", "throttle_axis", joy_throttle_axis)
@@ -64,6 +98,10 @@ func save_settings() -> void:
 func apply() -> void:
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+		var vp := get_tree().root
+		vp.msaa_3d = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}[msaa]
+		vp.scaling_3d_scale = render_scale
 	var bus := AudioServer.get_bus_index("Master")
 	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(master_volume, 0.0001)))
 	for action: String in InputMap.get_actions():
@@ -130,6 +168,13 @@ static func deserialize(e: Dictionary) -> InputEvent:
 		a.axis_value = e.value
 		return a
 	return null
+
+## Speed and altitude for the HUD in the chosen units.
+func speed_text(ms: float) -> String:
+	return "%4d mph" % roundi(ms * 2.23694) if units == "imperial" else "%4d km/h" % roundi(ms * 3.6)
+
+func altitude_text(m: float) -> String:
+	return "%5d ft" % roundi(m * 3.28084) if units == "imperial" else "%4d m" % roundi(m)
 
 static func event_text(action: String) -> String:
 	var parts: PackedStringArray = []

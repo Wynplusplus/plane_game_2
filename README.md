@@ -5,7 +5,7 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **R2** servers: `server.cfg` (`docs/hosting.md`), map rotation, bots fill the teams,
+Status: **R4** training, pause menu, more settings. **R3** server browser, LAN/master server, chat, scoreboard, admin console, latency-tested netcode. **R2** servers: `server.cfg` (`docs/hosting.md`), map rotation, bots fill the teams,
 and joining players download the server's aircraft and maps. **R1** content packs: aircraft, maps and gun types are validated JSON data
 (`docs/modding.md`); five aircraft (Spitfire Mk Vb, Hurricane Mk IIC, Bf 109 F-4,
 Fw 190 A-4, P-51D) and two maps (Channel Coast, Alpine Valley). Road to 1.0:

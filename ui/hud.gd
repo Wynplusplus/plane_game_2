@@ -16,8 +16,9 @@ var _hit_until: int = 0
 var _kill_text: String = ""
 var _kill_until: int = 0
 const MARKER_RANGE := 2500.0
-const COL_ENEMY := Color(1.0, 0.35, 0.3, 0.95)
-const COL_FRIEND := Color(0.45, 0.75, 1.0, 0.95)
+var COL_ENEMY := Color(1.0, 0.35, 0.3, 0.95)
+var COL_FRIEND := Color(0.45, 0.75, 1.0, 0.95)
+var _settings: Node
 var message: String = ""
 ## Set in a match: tickets, timer, kill feed, marker range, repair and results.
 var rules: MatchRules
@@ -25,6 +26,10 @@ var _hit_player: AudioStreamPlayer
 var _feed: Array = []   # [text, expires_msec]
 ## Line under the results ("R: new battle ..." offline; the server's countdown online).
 var results_hint := "R: new battle    Esc: menu"
+## Training: a waypoint to fly to (marker with distance), or INF for none.
+var waypoint := Vector3.INF
+## Training: the current task, shown in a box at the top.
+var objective := ""
 ## Replays: no scoreboard on Tab (Tab picks the aircraft to follow).
 var allow_scoreboard := true
 
@@ -98,6 +103,11 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = ThemeDB.fallback_font
+	_settings = get_node_or_null("/root/Settings")
+	if _settings and _settings.colorblind:
+		# Blue against orange: tells the teams apart with red-green colour blindness.
+		COL_FRIEND = Color(0.35, 0.65, 1.0, 0.95)
+		COL_ENEMY = Color(1.0, 0.62, 0.1, 0.95)
 	_chat_edit = LineEdit.new()
 	_chat_edit.max_length = 120
 	_chat_edit.custom_minimum_size = Vector2(420, 0)
@@ -153,6 +163,25 @@ func _draw() -> void:
 			draw_line(fpm - Vector2(0, 5), fpm - Vector2(0, 11), COL_NOSE, 1.5)
 
 	_draw_markers(t.origin)
+	if waypoint.is_finite():
+		var wp = _project(waypoint)
+		var d := t.origin.distance_to(waypoint)
+		if wp != null:
+			var pts := PackedVector2Array([wp + Vector2(0, -12), wp + Vector2(12, 0), wp + Vector2(0, 12), wp + Vector2(-12, 0), wp + Vector2(0, -12)])
+			draw_polyline(pts, COL_CHAT, 2.0)
+			_text(wp + Vector2(16, 5), "%.1f km" % (d / 1000.0), COL_CHAT, 15)
+		else:
+			var vps := get_viewport_rect().size
+			_text(Vector2(vps.x * 0.5 - 60, vps.y - 60), "waypoint behind you", COL_CHAT, 16)
+	if objective != "":
+		var vp := get_viewport_rect().size
+		var w := minf(720.0, vp.x - 560.0)
+		var lines := _wrap(objective, int(w / 8.6))
+		draw_rect(Rect2(vp.x * 0.5 - w * 0.5, 24, w, 18 + lines.size() * 21), Color(0.05, 0.07, 0.1, 0.75))
+		var y := 46.0
+		for line in lines:
+			_text(Vector2(vp.x * 0.5 - w * 0.5 + 16, y), line, COL_CHAT, 16)
+			y += 21.0
 	if Time.get_ticks_msec() < _hit_until and nose != null:
 		for a: float in [0.785, 2.356, 3.927, 5.498]:
 			var d := Vector2(cos(a), sin(a))
@@ -163,8 +192,8 @@ func _draw() -> void:
 	var thr := aircraft.pilot.throttle
 	var thr_text := "WEP" if thr > 1.0 else "%d%%" % roundi(thr * 100.0)
 	var lines := [
-		"IAS  %4d km/h" % roundi(aircraft.ias() * 3.6),
-		"ALT  %4d m" % roundi(aircraft.altitude),
+		"IAS  " + (_settings.speed_text(aircraft.ias()) if _settings else "%4d km/h" % roundi(aircraft.ias() * 3.6)),
+		"ALT  " + (_settings.altitude_text(aircraft.altitude) if _settings else "%4d m" % roundi(aircraft.altitude)),
 		"THR  %s" % thr_text,
 		"G    %4.1f" % aircraft.g_load,
 		"TEMP %3d C%s" % [roundi(aircraft.engine.temperature), "" if aircraft.engine.running else "  ENGINE OUT"],
@@ -350,6 +379,19 @@ func _draw_debug() -> void:
 	for line: String in lines:
 		_text(Vector2(24, y), line, COL, 15)
 		y += 24.0
+
+static func _wrap(text: String, width: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for word in text.split(" "):
+		if line.length() + word.length() + 1 > width and line != "":
+			out.append(line)
+			line = word
+		else:
+			line = word if line == "" else line + " " + word
+	if line != "":
+		out.append(line)
+	return out
 
 func _text(pos: Vector2, text: String, color: Color, font_size: int) -> void:
 	draw_string(_font, pos + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.6))
