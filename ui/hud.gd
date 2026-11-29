@@ -141,7 +141,7 @@ func _draw() -> void:
 
 ## Markers over other aircraft within range: name and distance (team colours from M5).
 func _draw_markers(own: Vector3) -> void:
-	for other in get_tree().get_nodes_in_group("aircraft"):
+	for other in WorldQuery.in_world(aircraft, "aircraft"):
 		if other == aircraft or not is_instance_valid(other) or other.crashed:
 			continue
 		var at: Vector3 = other.get_global_transform_interpolated().origin

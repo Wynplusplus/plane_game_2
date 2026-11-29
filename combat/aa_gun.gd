@@ -50,7 +50,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _projectiles == null or not is_instance_valid(_projectiles):
-		_projectiles = get_tree().get_first_node_in_group("projectile_system") as ProjectileSystem
+		_projectiles = WorldQuery.projectiles(self)
 		if _projectiles == null:
 			return
 	_timer -= delta
@@ -86,7 +86,7 @@ func _physics_process(delta: float) -> void:
 func _pick_target() -> Node3D:
 	var best: Node3D = null
 	var best_d := RANGE
-	for a in get_tree().get_nodes_in_group("aircraft"):
+	for a in WorldQuery.in_world(self, "aircraft"):
 		if a.team == team or a.destroyed or a.crashed:
 			continue
 		var d := global_position.distance_to(a.global_position)

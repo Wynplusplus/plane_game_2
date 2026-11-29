@@ -148,7 +148,7 @@ func _update_noise(delta: float) -> void:
 
 func _enemies() -> Array:
 	var out := []
-	for a in aircraft.get_tree().get_nodes_in_group("aircraft"):
+	for a in WorldQuery.in_world(aircraft, "aircraft"):
 		if a != aircraft and a.team != aircraft.team and a.can_fight():
 			out.append(a)
 	return out

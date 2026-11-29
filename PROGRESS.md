@@ -1,5 +1,22 @@
 # Progress
 
+## 2026-11-29 · M8 multiplayer
+- `NetSession` (ENet, server-authoritative): clients send their `PilotInput` every tick;
+  the server simulates everything (flight, bots, damage, rules) and sends 30 Hz snapshots
+  (transform, velocities, throttle, flags) plus 10 Hz damage state; kill feed, ground
+  kills, hit confirmations and results are reliable RPCs. Late join gets the full state.
+- Client: other aircraft are kinematic replicas interpolated 100 ms behind (brief
+  extrapolation when snapshots stop); the own aircraft is simulated locally from local
+  input and pulled toward the server state extrapolated by half the RTT (snaps beyond
+  60 m). Client rounds are cosmetic; damage, crashes and kills only come from the server.
+- Leaving players' aircraft are taken over by bots. Host (`--host[=port]`), dedicated
+  headless server (`--dedicated[=port]`), join (`--join=addr[:port] --name=...`), and a
+  multiplayer page in the menu.
+- Group lookups (projectiles, aircraft) are now per World3D (`WorldQuery`), so two
+  simulations can share a process; the network test runs server and client in separate
+  SubViewport worlds with their own SceneMultiplayer over real ENet on localhost: input,
+  replica accuracy, damage, kill credit and bot takeover. Also checked with two processes.
+
 ## 2026-11-29 · M7 menus
 - Main menu (`scenes/menu.tscn`, now the main scene): hangar with a turning 3D preview of
   the selected aircraft and a data card (reference performance, armament), battle setup

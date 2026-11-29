@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
 	if aircraft == null:
 		return
 	if _projectiles == null or not is_instance_valid(_projectiles):
-		_projectiles = get_tree().get_first_node_in_group("projectile_system") as ProjectileSystem
+		_projectiles = WorldQuery.projectiles(aircraft)
 	var firing := aircraft.pilot.fire_primary and aircraft.can_fight() and _projectiles != null
 	var basis := aircraft.global_basis
 	for i in guns.size():

@@ -21,6 +21,9 @@ var _tracer := PackedByteArray()
 var _tracers: MultiMeshInstance3D
 var _units: Node
 
+## Network clients: rounds fly and hit visually, but damage is decided by the server.
+var cosmetic: bool = false
+
 func _ready() -> void:
 	add_to_group("projectile_system")
 	_units = get_node_or_null("/root/AeroUnits")
@@ -93,7 +96,7 @@ func _physics_process(delta: float) -> void:
 		if not result.is_empty():
 			var target: Object = result.collider
 			var impact_speed := (_vel[i] as Vector3).length()
-			if target.has_method("on_bullet_hit"):
+			if target.has_method("on_bullet_hit") and not cosmetic:
 				target.on_bullet_hit(result.shape, _preset[i], impact_speed, shooter if is_instance_valid(shooter) else null, result.position)
 				hit.emit(target, shooter, result.position)
 			_remove(i)

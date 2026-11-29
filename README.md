@@ -5,7 +5,7 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **M7** menus (hangar, battle setup, settings, key bindings) · M6 bot battles (two teams, tickets, one life, land to repair, AI pilots) · M4
+Status: **M8** multiplayer (ENet, server-authoritative, host/dedicated/join) · M7 menus (hangar, battle setup, settings, key bindings) · M6 bot battles (two teams, tickets, one life, land to repair, AI pilots) · M4
 terrain map with airfields and AA · M3 guns and damage · M2 flight models: three flyable
 aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public top-speed figures, with a
 mouse-aim instructor. See `docs/plan.md` for the milestones.
@@ -15,6 +15,9 @@ mouse-aim instructor. See `docs/plan.md` for the milestones.
 flatpak run org.godotengine.Godot --path .            # menu → hangar → battle vs bots
 flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --aircraft=p51d --bots=6 --runway --skill=0.7
 flatpak run org.godotengine.Godot --path . res://scenes/test_flight.tscn   # free flight
+# multiplayer: host from the menu, or a dedicated server + clients
+flatpak run org.godotengine.Godot --headless --path . res://scenes/battle.tscn -- --dedicated=24680 --bots=4
+flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --join=192.168.1.10:24680 --name=Me --aircraft=p51d
 flatpak run org.godotengine.Godot --path . -e         # editor
 tools/test.sh [filter]                                # headless tests
 flatpak run org.godotengine.Godot --headless --path . --fixed-fps 120 -s res://tools/perf_report.gd
@@ -41,6 +44,7 @@ Controls (mouse + keyboard, modelled on the reference game's common setup):
 | `aircraft/` | `Aircraft` (AeroBody3D built from an `AircraftSpec`), `LiftSurface3D`, `ParasiteDrag3D`, `PistonEngine3D`, `data/` aircraft specs |
 | `control/` | `PilotInput`, `InstructorAssist` (mouse-aim instructor, port of [wt-mouse-aim](https://github.com/cosistra/wt-mouse-aim), MIT), `LegacyInstructorAssist` (Contrail's own), `MouseAimRig`, `PlayerController`, `BotController` (AI pilot), `FlightRecorder` |
 | `combat/` | guns, projectiles, damage model, AA guns, effects |
+| `net/` | `NetSession`: ENet server-authoritative multiplayer |
 | `match/` | `MatchRules` (teams, tickets, one life, bounds, repair, result), `GroundUnit` |
 | `ui/` | HUD (incl. tickets, kill feed, results) |
 | `world/` | `TerrainWorld` battle map, flat test world, shaders |

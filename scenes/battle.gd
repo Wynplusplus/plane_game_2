@@ -19,12 +19,14 @@ var controller: PlayerController
 var hud: Hud
 var bots: Array[BotController] = []
 var _opts := {}
+var net: NetSession
 
 static func load_spec(id: String) -> AircraftSpec:
 	return load("res://aircraft/data/%s.gd" % id).make()
 
 func _options() -> Dictionary:
-	var o := {"aircraft": "spitfire_mk5", "enemy_aircraft": "", "bots": 4, "runway_start": false, "skill": 0.55, "spectate": false}
+	var o := {"aircraft": "spitfire_mk5", "enemy_aircraft": "", "bots": 4, "runway_start": false, "skill": 0.55, "spectate": false,
+		"net": "offline", "address": "127.0.0.1", "port": NetSession.DEFAULT_PORT, "player_name": "Pilot"}
 	o.merge(config, true)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--aircraft="):
@@ -39,6 +41,23 @@ func _options() -> Dictionary:
 			o.runway_start = true
 		elif arg == "--spectate":
 			o.spectate = true
+		elif arg == "--host" or arg.begins_with("--host="):
+			o.net = "host"
+			if "=" in arg:
+				o.port = int(arg.get_slice("=", 1))
+		elif arg == "--dedicated" or arg.begins_with("--dedicated="):
+			o.net = "dedicated"
+			o.spectate = true
+			if "=" in arg:
+				o.port = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--join="):
+			o.net = "client"
+			var target := arg.trim_prefix("--join=")
+			o.address = target.get_slice(":", 0)
+			if ":" in target:
+				o.port = int(target.get_slice(":", 1))
+		elif arg.begins_with("--name="):
+			o.player_name = arg.trim_prefix("--name=")
 	return o
 
 func _ready() -> void:
@@ -65,7 +84,29 @@ func _ready() -> void:
 	rules.match_over.connect(func(_r): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
 	world.get_node("Projectiles").hit.connect(func(target, attacker, _at): if attacker == aircraft and (target is Aircraft or target is GroundUnit): hud.show_hit())
 	_spawn_ground_units()
+	net = NetSession.new()
+	net.name = "Net"
+	net.battle = self
+	net.player_name = _opts.player_name
+	add_child(net)
+	if _opts.net == "client":
+		# The server runs the battle; this side mirrors it.
+		rules.mirror = true
+		world.get_node("Projectiles").cosmetic = true
+		for aa in WorldQuery.in_world(world, "aa_guns"):
+			aa.set_physics_process(false)
+		hud.message = "Connecting to %s:%d ..." % [_opts.address, _opts.port]
+		net.connected.connect(func(): hud.message = "")
+		net.connection_failed.connect(func(): hud.message = "Connection failed")
+		net.disconnected.connect(func(): hud.message = "Disconnected from the server")
+		var err := net.join(_opts.address, _opts.port)
+		if err != OK:
+			hud.message = "Could not connect (%s)" % error_string(err)
+		return
 	_spawn_teams()
+	if _opts.net in ["host", "dedicated"]:
+		var err := net.host(_opts.port)
+		hud.flash("Hosting on port %d" % _opts.port if err == OK else "Could not host: %s" % error_string(err))
 
 func _spawn_teams() -> void:
 	var player_team := 0
@@ -101,18 +142,9 @@ func _spawn_teams() -> void:
 			var pname: String = "You" if is_player else ("%s (%s)" % [NAMES[(team * 6 + k) % NAMES.size()], ac.spec.display_name])
 			rules.register_aircraft(ac, pname, is_player)
 			if is_player:
-				aircraft = ac
-				controller.attach(ac, rig)
-				hud.aircraft = ac
-				ac.shot_down.connect(func(_a, _att, cause): hud.message = "Shot down (%s)" % cause)
-				ac.crashed_into_ground.connect(func(_a, s): hud.message = "Crashed at %d km/h" % roundi(s * 3.6))
+				attach_player(ac)
 			else:
-				var bot := BotController.new()
-				bot.aircraft = ac
-				bot.world = world
-				bot.skill = clampf(_opts.skill + randf_range(-0.15, 0.15), 0.1, 1.0)
-				ac.add_child(bot)
-				bots.append(bot)
+				add_bot(ac)
 	if aircraft == null:
 		# Spectating: follow the first bot.
 		aircraft = bots[0].aircraft
@@ -120,6 +152,47 @@ func _spawn_teams() -> void:
 		controller.attach(aircraft, rig)
 		controller.set_physics_process(false)
 		controller.set_process_unhandled_input(false)
+
+func attach_player(ac: Aircraft) -> void:
+	aircraft = ac
+	controller.attach(ac, rig)
+	controller.set_physics_process(true)
+	controller.set_process_unhandled_input(true)
+	hud.aircraft = ac
+	ac.shot_down.connect(func(_a, _att, cause): hud.message = "Shot down" + (" (%s)" % cause if cause != "" else ""))
+	ac.crashed_into_ground.connect(func(_a, s): hud.message = "Crashed" if s <= 0.0 else "Crashed at %d km/h" % roundi(s * 3.6))
+
+func add_bot(ac: Aircraft) -> BotController:
+	var bot := BotController.new()
+	bot.aircraft = ac
+	bot.world = world
+	bot.skill = clampf(_opts.skill + randf_range(-0.15, 0.15), 0.1, 1.0)
+	ac.add_child(bot)
+	bots.append(bot)
+	return bot
+
+## Server: an aircraft for a player who joined over the network, on the team with fewer
+## human players, in the air near that team's airfield.
+func spawn_network_player(peer_id: int, pname: String, spec_id: String) -> Aircraft:
+	var humans := [0, 0]
+	for a: Aircraft in rules.pilots:
+		if rules.pilots[a].is_player or String(a.name).begins_with("peer_"):
+			humans[a.team] += 1
+	var team := 0 if humans[0] <= humans[1] else 1
+	var ac := Aircraft.create(load_spec(spec_id), "chase")
+	ac.team = team
+	ac.name = "peer_%d" % peer_id
+	ac.ground_height_func = world.ground_height
+	world.add_child(ac)
+	var af: Dictionary = world.airfield_for_team(team)
+	var enemy_af: Dictionary = world.airfield_for_team(1 - team)
+	var toward: Vector3 = enemy_af.center - af.center
+	toward.y = 0.0
+	toward = toward.normalized()
+	ac.start_in_air(af.center + toward * 4000.0 + Vector3(0, AIR_START_ALT, 0) + toward.cross(Vector3.UP) * randf_range(-800, 800), toward, 120.0)
+	ac.reset_physics_interpolation()
+	rules.register_aircraft(ac, pname)
+	return ac
 
 ## Columns of trucks and tanks plus pillboxes on each side of the front.
 func _spawn_ground_units() -> void:

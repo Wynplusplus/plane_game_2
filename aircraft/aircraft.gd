@@ -25,6 +25,9 @@ var fuel: float = 1.0
 var destroyed: bool = false
 var crashed: bool = false
 var _gear_start_down := false
+## Network client copy of an aircraft the server simulates: no local damage or crash
+## decisions (they arrive from the server). Other players' replicas are also kinematic.
+var replica: bool = false
 var _pre_contact_velocity := Vector3.ZERO
 
 ## Destroyed (shot down) and crashed (hit the ground) notifications for the game rules.
@@ -97,7 +100,7 @@ func can_fight() -> bool:
 
 ## Projectile-system hook.
 func on_bullet_hit(shape_index: int, preset: Dictionary, impact_speed: float, attacker: Node, _at: Vector3) -> void:
-	if crashed:
+	if crashed or replica:
 		return
 	damage.apply_hit(shape_index, preset, impact_speed, attacker)
 
@@ -108,20 +111,26 @@ func on_destroyed(cause: String) -> void:
 	shot_down.emit(self, damage.last_attacker, cause)
 
 func _on_body_entered(body: Node) -> void:
-	if crashed or not (body is StaticBody3D):
+	if crashed or replica or not (body is StaticBody3D):
 		return
 	# The contact arrives after the collision was resolved: judge it by the velocity of the
 	# tick before.
 	var speed := maxf(linear_velocity.length(), _pre_contact_velocity.length())
 	# Touching down gently is handled by the landing rules (M5); anything harder is a crash.
 	if speed > 25.0 or destroyed or absf(rad_to_deg(bank_angle)) > 30.0:
-		crashed = true
 		if not destroyed:
 			damage.mark_destroyed("crashed")
-		Effects.spawn_explosion(get_parent(), global_position, 1.6)
-		visual.visible = false
-		freeze = true
-		crashed_into_ground.emit(self, speed)
+		apply_crash(speed)
+
+## The crash itself (also replayed on network clients from the server's state).
+func apply_crash(speed: float) -> void:
+	if crashed:
+		return
+	crashed = true
+	Effects.spawn_explosion(get_parent(), global_position, 1.6)
+	visual.visible = false
+	freeze = true
+	crashed_into_ground.emit(self, speed)
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)

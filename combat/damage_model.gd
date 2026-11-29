@@ -150,7 +150,9 @@ func _ignite() -> void:
 	_fire.emitting = true
 
 func _physics_process(delta: float) -> void:
-	if aircraft == null:
+	if aircraft == null or aircraft.replica:
+		if aircraft and oil_leak and _smoke:
+			_smoke.emitting = true
 		return
 	if oil_leak and aircraft.engine.running:
 		aircraft.engine.temperature += 1.5 * delta
@@ -182,3 +184,25 @@ func _ensure_effects() -> void:
 func show_destroyed_smoke() -> void:
 	_ensure_effects()
 	_smoke.emitting = true
+
+## Network state: hit points per part (fixed order) and fire/oil flags.
+func export_state() -> Array:
+	var out := []
+	for part: String in PARTS:
+		out.append(snappedf(hp[part], 0.1))
+	return [out, on_fire, oil_leak]
+
+func import_state(state: Array) -> void:
+	var values: Array = state[0]
+	var k := 0
+	for part: String in PARTS:
+		hp[part] = values[k]
+		k += 1
+	var fire: bool = state[1]
+	oil_leak = state[2]
+	if fire and not on_fire:
+		_ignite()
+	elif not fire and on_fire:
+		on_fire = false
+		_fire.emitting = false
+	_apply_effects()

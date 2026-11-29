@@ -24,6 +24,8 @@ var time_left := DURATION
 var pilots: Dictionary = {}        # Aircraft -> {name, team, kills, ground_kills, alive, score, is_player}
 var ground_units: Array[GroundUnit] = []
 var over: bool = false
+## Network client copy: the server decides; this only mirrors (no events, no end checks).
+var mirror: bool = false
 var result: Dictionary = {}
 var _outside: Dictionary = {}      # Aircraft -> seconds outside the battle area
 var _repair: Dictionary = {}       # Aircraft -> seconds stopped on the own airfield
@@ -63,6 +65,9 @@ func marker_visible(viewer: Aircraft, other: Aircraft) -> bool:
 func _on_shot_down(ac: Aircraft, attacker: Node, cause: String) -> void:
 	if not pilots.has(ac) or not pilots[ac].alive:
 		return
+	if mirror:
+		pilots[ac].alive = false
+		return
 	var victim: String = pilots[ac].name
 	if attacker is Aircraft and pilots.has(attacker) and attacker.team != ac.team:
 		pilots[attacker].kills += 1
@@ -77,10 +82,15 @@ func _on_shot_down(ac: Aircraft, attacker: Node, cause: String) -> void:
 func _on_lost(ac: Aircraft) -> void:
 	if not pilots.has(ac) or not pilots[ac].alive:
 		return
+	if mirror:
+		pilots[ac].alive = false
+		return
 	pilots[ac].alive = false
 	_take_tickets(ac.team, KILL_COST)
 
 func _on_ground_destroyed(unit: GroundUnit, attacker: Node) -> void:
+	if mirror:
+		return
 	if attacker is Aircraft and pilots.has(attacker):
 		pilots[attacker].ground_kills += 1
 		pilots[attacker].score += 40
@@ -91,7 +101,7 @@ func _take_tickets(team: int, amount: int) -> void:
 	tickets[team] = maxi(0, tickets[team] - amount)
 
 func _physics_process(delta: float) -> void:
-	if over:
+	if over or mirror:
 		return
 	time_left -= delta
 	for ac: Aircraft in pilots:

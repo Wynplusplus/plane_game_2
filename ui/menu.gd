@@ -42,6 +42,7 @@ func _ready() -> void:
 	_pages.hangar = _hangar_page()
 	_pages.settings = _settings_page()
 	_pages.bindings = _bindings_page()
+	_pages.multiplayer = _multiplayer_page()
 	for p in _pages.values():
 		add_child(p)
 	_show("main")
@@ -111,6 +112,7 @@ func _main_page() -> Control:
 	box.position = Vector2(56, 180)
 	box.add_theme_constant_override("separation", 12)
 	box.add_child(_button("Hangar / Battle", func(): _show("hangar")))
+	box.add_child(_button("Multiplayer", func(): _show("multiplayer")))
 	box.add_child(_button("Free flight", _free_flight))
 	box.add_child(_button("Settings", func(): _show("settings")))
 	box.add_child(_button("Key bindings", func(): _show("bindings")))
@@ -182,7 +184,7 @@ func _hangar_page() -> Control:
 	runway.button_pressed = _settings.battle.runway_start
 	runway.toggled.connect(func(on): _settings.battle.runway_start = on)
 	col.add_child(runway)
-	var go := _button("To battle", _start_battle)
+	var go := _button("To battle", func(): _start_battle())
 	col.add_child(go)
 	right.add_child(col)
 	page.add_child(right)
@@ -260,6 +262,39 @@ func _bindings_page() -> Control:
 	_refresh_bindings()
 	return p
 
+func _multiplayer_page() -> Control:
+	var p := _panel(Rect2(340, 150, 520, 420))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	col.add_child(_label("Pilot name", 15))
+	var name_edit := LineEdit.new()
+	name_edit.text = _settings.battle.get("player_name", "Pilot")
+	name_edit.max_length = 24
+	col.add_child(name_edit)
+	col.add_child(_label("Server address (join) / port", 15))
+	var row := HBoxContainer.new()
+	var addr := LineEdit.new()
+	addr.text = _settings.battle.get("address", "127.0.0.1")
+	addr.custom_minimum_size = Vector2(300, 0)
+	row.add_child(addr)
+	var port := SpinBox.new()
+	port.min_value = 1024
+	port.max_value = 65535
+	port.value = _settings.battle.get("port", NetSession.DEFAULT_PORT)
+	row.add_child(port)
+	col.add_child(row)
+	col.add_child(_label("Uses the aircraft and bot settings from the hangar.", 13))
+	var go := func(mode: String):
+		_settings.battle.player_name = name_edit.text.strip_edges() if name_edit.text.strip_edges() != "" else "Pilot"
+		_settings.battle.address = addr.text.strip_edges()
+		_settings.battle.port = int(port.value)
+		_start_battle(mode)
+	col.add_child(_button("Host battle", func(): go.call("host")))
+	col.add_child(_button("Join battle", func(): go.call("client")))
+	col.add_child(_button("Back", func(): _show("main")))
+	p.add_child(col)
+	return p
+
 func _refresh_bindings() -> void:
 	for action: String in _bind_buttons:
 		_bind_buttons[action].text = "press a key..." if action == _waiting_action else _settings.event_text(action)
@@ -307,10 +342,11 @@ func _select(id: String) -> void:
 		s.display_name, roundi(s.ref_top_speed_kmh), roundi(s.ref_top_speed_alt_m), s.ref_climb_ms,
 		roundi(s.mass), s.wingspan, roundi(mil_hp), gun_text, s.g_limit]
 
-func _start_battle() -> void:
+func _start_battle(mode := "offline") -> void:
 	_settings.save_settings()
 	var battle := load("res://scenes/battle.gd")
 	battle.config = _settings.battle.duplicate()
+	battle.config.net = mode
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")
 
 func _free_flight() -> void:
