@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-29 · Flight recorder + replay; elevator feed-forward removed
+- User: the nose still "rudders down" just before reaching the aim in vertical turns. Not
+  reproduced by synthetic mouse moves (vertical, diagonal, fast/slow, loops; scorecard in
+  `tests/diag_stop_scorecard.gd`, incl. an approach-reversal metric).
+- Scorecard showed the elevator manoeuvre feed-forward only added overshoot/dips in every
+  variant (aim-rate, smoothed, actual-rate driven); removed (gain 0). With none: 20 deg/s
+  stop overshoot 1.16 deg, no dips in any case.
+- F8 in the test flight saves the last 15 s (aim, attitude, velocity, camera, commands,
+  keys) to `recordings/*.csv`; `tools/replay.gd` feeds a recording back through the sim and
+  prints recorded vs replayed screen-space error side by side (matches within ~0.25 deg).
+
 ## 2026-11-29 · Mouse aim: dip when a vertical move stops (user feedback)
 - Reproduced: after an upward aim sweep stops, the nose swung ~2 deg past the aim, then
   dipped below it before settling. Loops and big aim jumps were fine.

@@ -18,6 +18,7 @@ const KEYS := {
 	"control_mode": [KEY_M],
 	"reset_flight": [KEY_R],
 	"toggle_debug": [KEY_F3],
+	"save_recording": [KEY_F8],
 	"release_mouse": [KEY_ESCAPE],
 }
 

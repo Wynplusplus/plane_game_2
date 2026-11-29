@@ -13,6 +13,13 @@ var rig: MouseAimRig
 var controller: PlayerController
 var show_debug: bool = false
 var message: String = ""
+var _flash_text: String = ""
+var _flash_until: int = 0
+
+## Shows a short notice for two seconds.
+func flash(text: String) -> void:
+	_flash_text = text
+	_flash_until = Time.get_ticks_msec() + 2000
 var _font: Font
 
 func _ready() -> void:
@@ -81,6 +88,8 @@ func _draw() -> void:
 		_text(Vector2(size.x * 0.5 - 160, size.y * 0.3), message, COL_WARN, 26)
 	if show_debug:
 		_draw_debug()
+	if Time.get_ticks_msec() < _flash_until:
+		_text(Vector2(size.x * 0.5 - 90, 60), _flash_text, COL, 20)
 
 func _draw_debug() -> void:
 	var ac := aircraft

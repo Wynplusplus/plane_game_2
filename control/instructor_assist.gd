@@ -56,7 +56,7 @@ var _raw_aim_rate_world: Vector3 = Vector3.ZERO
 var _aim_rate_slow: Vector3 = Vector3.ZERO
 var _yaw_integral: float = 0.0
 var _slip_slow: float = 0.0
-var _demand_slow: float = 0.0
+var _ff_pitch: float = 0.0
 
 func update(delta: float) -> void:
 	enable_flight_assist = instructor_enabled
@@ -85,7 +85,10 @@ const RUDDER_TRIM_BLEED := 0.3
 const YAW_ANGLE_I := 15.0
 const PITCH_RATE_DAMPING := 0.3
 ## Elevator per rad/s of pitch rate at the tuning speed (manoeuvre feed-forward).
-const ELEVATOR_PER_RATE := 0.8
+const ELEVATOR_PER_RATE := 0.0
+## Smoothing (s) of that feed-forward, so a stopping aim ramps the pull out instead of
+## stepping it (a step slams the elevator and the nose swings past and dips back).
+const ELEVATOR_FF_TIME := 0.05
 ## Max sideways acceleration (m/s^2, ~6 deg of bank) used to bring the flight path round.
 const PATH_BANK_ACCEL := 1.0
 
@@ -158,12 +161,20 @@ func _autopilot(delta: float) -> Vector3:
 	var slip_weight := smoothstep(deg_to_rad(1.0), deg_to_rad(4.0), absf(_slip_slow))
 	var path_turn := Vector3(clampf((target - path_dir).x * speed * 1.5, -PATH_BANK_ACCEL, PATH_BANK_ACCEL) * slip_weight, 0.0, 0.0)
 	var wanted := swing + Vector3.UP * 9.81 * basis + turn_accel + path_turn
-	var roll_error := 0.0
+	var bank_error := 0.0
 	if Vector2(wanted.x, wanted.y).length() > 0.5:
-		roll_error = atan2(-wanted.x, wanted.y)
+		bank_error = atan2(-wanted.x, wanted.y)
 	# Small aim offsets straight below: don't roll inverted for them, just push.
 	if wanted.y < 0.0 and off_angle < deg_to_rad(20.0):
-		roll_error = atan2(-wanted.x, -wanted.y)
+		bank_error = atan2(-wanted.x, -wanted.y)
+	# Close to the aim and not turning: wings level, so rudder moves the nose purely sideways
+	# on screen and elevator purely up/down. (Corrections made while still banked move the
+	# nose diagonally - with a bank, "sideways" for the rudder is partly "down" on screen.)
+	# Bank-to-turn only for big offsets, a sustained aim turn, or a persistent sideslip.
+	var up_body := Vector3.UP * basis
+	var level_error := atan2(-up_body.x, up_body.y) if absf(target.y) < 0.9 else 0.0
+	var bank_weight := maxf(smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle), maxf(sustained, slip_weight))
+	var roll_error := lerpf(level_error, bank_error, bank_weight)
 	# The airframe answers more slowly at low speed: soften the pitch loop there.
 	direction_pitch_pid.update(delta, pitch_error * clampf(air_speed / tuned_airspeed, 0.6, 1.0))
 	direction_yaw_pid.update(delta, yaw_error)
@@ -227,9 +238,10 @@ func flight_assist(delta: float) -> void:
 	# trim term takes over the steady pull and, frozen once the pull ends, keeps the elevator
 	# back so the nose swings past the aim.
 	var speed_ratio := clampf(air_speed / tuned_airspeed, 0.5, 2.0)
-	# Applied to a smoothed demand: it should carry the steady pull, not add loop gain.
-	_demand_slow = lerpf(_demand_slow, demand.x, minf(1.0, delta / 0.15))
-	var manoeuvre := Vector3(ELEVATOR_PER_RATE * _demand_slow * adjust * speed_ratio, 0.0, 0.0)
+	# Driven by the aim's own pitch rate (the reference), not by the feedback demand: it
+	# carries a steady pull without adding loop gain, and drops out as soon as the aim stops.
+	_ff_pitch = lerpf(_ff_pitch, local_angular_velocity.x, minf(1.0, delta / ELEVATOR_FF_TIME))
+	var manoeuvre := Vector3(ELEVATOR_PER_RATE * _ff_pitch * adjust * speed_ratio, 0.0, 0.0)
 	control_command = (proportional + manoeuvre + rate_trim).clamp(-Vector3.ONE, Vector3.ONE)
 	# Rudder trim built up in a turn is not needed once the aim stops moving (straight flight
 	# needs none); bleed it off so it does not hold the nose past the aim afterwards.

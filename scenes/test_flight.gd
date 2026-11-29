@@ -11,6 +11,7 @@ var rig: MouseAimRig
 var controller: PlayerController
 var hud: Hud
 var spec: AircraftSpec
+var recorder: FlightRecorder
 
 const AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d"]
 
@@ -35,6 +36,9 @@ func _ready() -> void:
 	hud.rig = rig
 	hud.controller = controller
 	layer.add_child(hud)
+	recorder = FlightRecorder.new()
+	recorder.rig = rig
+	add_child(recorder)
 	_spawn()
 
 func _spawn() -> void:
@@ -47,6 +51,7 @@ func _spawn() -> void:
 	aircraft.start_in_air(Vector3(0, SPAWN_ALT, 0), Vector3.FORWARD, SPAWN_SPEED)
 	aircraft.reset_physics_interpolation()
 	controller.attach(aircraft, rig)
+	recorder.aircraft = aircraft
 	hud.aircraft = aircraft
 	hud.message = ""
 
@@ -66,6 +71,8 @@ func _process(delta: float) -> void:
 		if arg.begins_with("--aim-pitch=") and Engine.get_frames_drawn() == 60:
 			var pitch := deg_to_rad(float(arg.trim_prefix("--aim-pitch=")))
 			rig.reset_to(Vector3(0, sin(pitch), -cos(pitch)))
+	if "--autosave" in args and Engine.get_frames_drawn() == 420:
+		print("flight recording saved: ", recorder.save())
 	if "--log-aim" in args and Engine.get_frames_drawn() % 60 == 0 and is_instance_valid(aircraft):
 		var t := aircraft.get_global_transform_interpolated()
 		var nose := -t.basis.z
@@ -79,6 +86,10 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reset_flight"):
 		_spawn()
+	elif event.is_action_pressed("save_recording"):
+		var path := recorder.save()
+		print("flight recording saved: ", path)
+		hud.flash("Recording saved" if path != "" else "Recording FAILED")
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var index: int = event.physical_keycode - KEY_1
 		if index >= 0 and index < AIRCRAFT.size():
