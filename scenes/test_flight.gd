@@ -1,7 +1,7 @@
 extends Node
 ## Free flight test: one aircraft in the air over flat ground.
 ## 1-9 pick the aircraft, R resets (repaired, rearmed), T spawns a target drone 600 m
-## ahead, M toggles mouse aim / direct, V toggles camera, F3 debug.
+## ahead, M toggles mouse aim / direct, V toggles camera, F3 debug, Esc menu.
 
 const SPAWN_ALT := 1500.0
 const SPAWN_SPEED := 110.0
@@ -14,6 +14,7 @@ var hud: Hud
 var spec: AircraftSpec
 var recorder: FlightRecorder
 var targets: Array[Aircraft] = []
+var pause: PauseMenu
 
 static func load_spec(id: String) -> AircraftSpec:
 	return Content.aircraft(id)
@@ -44,6 +45,12 @@ func _ready() -> void:
 	hud.rig = rig
 	hud.controller = controller
 	layer.add_child(hud)
+	pause = PauseMenu.new()
+	pause.rig = rig
+	pause.leave_requested.connect(func():
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	layer.add_child(pause)
 	recorder = FlightRecorder.new()
 	recorder.rig = rig
 	add_child(recorder)
@@ -134,7 +141,10 @@ func _process(delta: float) -> void:
 		print("t %.1f nose-aim %.2f deg (vertical %+.2f) px %s ias %d alt %d thr %.2f aoa %.1f" % [Time.get_ticks_msec() / 1000.0, rad_to_deg(nose.angle_to(aim)), up_err, p_nose - p_aim, roundi(aircraft.ias() * 3.6), roundi(aircraft.altitude), aircraft.pilot.throttle, rad_to_deg(aircraft.angle_of_attack)])
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("reset_flight"):
+	if event.is_action_pressed("ui_cancel") and not pause.visible:
+		pause.open()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("reset_flight"):
 		_spawn()
 	elif event.is_action_pressed("spawn_target"):
 		_spawn_target()
