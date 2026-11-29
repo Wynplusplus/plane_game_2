@@ -76,13 +76,15 @@ func _draw() -> void:
 	if controller.mouse_aim:
 		mode = "keys" if controller.keys_active else "instructor"
 	lines.append("MODE %s" % mode)
+	if controller.mouse_aim:
+		lines.append("LAW  %s" % ("wt-mouse-aim" if aircraft.law == "chase" else "legacy"))
 	var y := 40.0
 	for line: String in lines:
 		_text(Vector2(24, y), line, COL, 18)
 		y += 24.0
 	if aircraft.g_load > aircraft.spec.g_limit * 0.85:
 		_text(Vector2(size.x * 0.5 - 80, size.y * 0.18), "OVERLOAD %dG" % roundi(aircraft.g_load), COL_WARN, 24)
-	var assist := aircraft.instructor()
+	var assist = aircraft.instructor()
 	if controller.mouse_aim and assist.avoiding_ground > 0.0:
 		_text(Vector2(size.x * 0.5 - 50, size.y * 0.62), "PULL UP", COL_WARN, 26)
 	if not controller.mouse_aim:

@@ -1,333 +1,368 @@
 class_name InstructorAssist
 extends FlightAssist
-## Mouse-aim "instructor": a virtual pilot that flies the aircraft toward an aim direction.
+## Mouse-aim instructor: flies the nose onto a world-locked aim direction.
 ##
-## Built on the addon's FlightAssist target-direction autopilot (pitch/yaw/roll PIDs that
-## point the nose at a world direction and roll into the turn) and its rate-tracking,
-## G-limiter and dynamic-pressure scaling. This class adds what a mouse-aim instructor needs:
-##  - per-axis manual override: any key/stick input takes that axis over, and the autopilot
-##    fades back in after release (the addon leaves this as a TODO);
-##  - ground avoidance: the aim is bent upward when the pull-out would not clear the ground;
-##  - an angle-of-attack limiter that only eases the pull (pitch) instead of scaling all axes.
-## Kept separate from the rest of the game so it can be replaced (see docs/legal.md).
+## The steering law is a port of the "EvolvedLegacy" chase law from wt-mouse-aim by Cosmin
+## Istrate (https://github.com/cosistra/wt-mouse-aim, MIT, ChaseController.cs v0.68):
+## roll the lift vector onto the target, then pull ("roll-then-pull"); a speed-aware bank
+## target atan(omega*V/g) with an anticipatory heading-rate lead (brake-only, floored); a
+## coordinating pull sized off the commanded bank; a fine-capture gain boost and leaky
+## integrator so the nose lands on the marker; a sub-degree fine-settle micro-bank; AoA
+## ceiling gates with a predictive lead, an AoA-utilisation demand schedule and a recovery
+## bias; a measured yaw-weakness and pitch-effectiveness estimate; output slew limiting.
+## Helicopter / VTOL / canard paths of the original are not ported (no such airframes here).
+##
+## The original writes stick values that Nuclear Option's fly-by-wire reads as commanded
+## body rates. Here the same role is played by this class's rate loop (flight_assist(): G
+## limit, AoA limiter, dynamic-pressure scaling, conditional-integration trim), so the
+## ported law's outputs are its rate demands. The "probes" of the game FBW (g limit, alpha
+## limit, corner speed) come from the AircraftSpec instead.
+##
+## Conventions inside the law follow the original (Unity): local = (right, up, forward)
+## components of the aim; stick pitch nose-up NEGATIVE, roll right POSITIVE, yaw right
+## POSITIVE. They are converted to this project's conventions (+pitch nose up, +roll roll
+## left, +yaw nose left) only where the commands leave the law.
 
-@export var override_threshold: float = 0.05
-## Seconds for the autopilot to take an axis back after the override is released.
-@export var override_release_time: float = 0.5
-## Body angle of attack (deg) where the pull starts to be reduced, and the band to zero.
+# ---- Tuning (defaults of the original's Cfg.cs; vars so tools/tests can try values) ------
+var SENS := 4.5                  # PitchYawSensitivity (original 3.0; retuned for this project's aircraft)
+var DAMP := 0.25                 # ChaseDamping
+var FINE_ANGLE := 6.0            # deg
+var ALIGN_ANGLE := 25.0          # deg
+var FINE_GAIN_BOOST := 2.5
+var FINE_BANK_DEADZONE := 2.5    # deg
+var YAW_ASSIST_RESPONSE := 0.8   # s
+var YAW_ASSIST_STRENGTH := 0.7
+var ASSIST_TURN_RATE_GAIN := 1.8  # original 0.9; retuned (slower prop fighters)
+var BANK_SPEED_FLOOR := 50.0     # m/s
+var MAX_BANK_ANGLE := 72.0       # deg
+var PITCH_BRAKE := 0.35
+var FINE_INTEGRAL_GAIN := 0.8
+var FINE_INTEGRAL_CAP := 0.12
+var FINE_INTEGRAL_LEAK := 0.5
+var ROLL_PITCH_COORDINATION := 0.9
+var BANK_SLEW_RATE := 60.0       # deg/s
+var COORD_PULL_RELEASE_ANGLE := 2.0
+var COORD_PULL_GAIN := 0.8
+var COORD_PULL_CAP := 0.85
+var PITCH_GAIN := 1.0
+var TURN_YAW_SCALE := 0.35
+var YAW_WEAK_FADE := 1.0
+var YAW_GAIN := 1.0
+var EVOLVED_ALIGN_HOLD_DEG := 5.0
+var ROLL_RATE_SMOOTHING := 0.06  # s
+var ROLL_DAMPING := 0.1
+var ROLL_GAIN := 1.0
+var TURN_LEAD_TIME := 0.65       # s
+var OUTPUT_SLEW := 6.0           # stick units / s
+var MANUAL_RETURN_TIME := 0.25   # s, chase eases back in after manual flying
+var P_EFF_REV_THRESH := 0.15
+
+## Body angle of attack (deg) where this class's own pull limiter starts easing off (the
+## FBW-level protection); the ported law's AoA ceiling sits around it (see _aoa_limit()).
 @export var alpha_limit_deg: float = 13.0
 @export var alpha_limit_band_deg: float = 3.0
 ## Pilot reaction time used for the ground-avoidance prediction, and the minimum clearance.
 @export var ground_reaction_time: float = 0.8
 @export var ground_clearance: float = 60.0
-## Feed-forward of the aim's own rotation rate (1 = full), so a moving aim is tracked
-## without lag, and the low-pass time constant that smooths per-frame mouse steps.
-@export var aim_rate_feed_forward: float = 1.0
-@export var aim_rate_filter_time: float = 0.06
-@export var aim_rate_release_time: float = 0.015
-## Upper bound for the gap between aim updates that still counts as a moving aim; the
-## actual hold is ~1.6 measured frame intervals.
-@export var aim_hold_time: float = 0.05
-## Aim offsets (deg) below this are flown with yaw and pitch only, without banking.
-@export var yaw_zone_deg: float = 6.0
-## Smoothing (s) of the aim turn rate used for banking, and the aim rate (deg/s) below
-## which the aim's motion is followed with yaw only.
-@export var bank_filter_time: float = 0.5
-@export var bank_rate_zone_dps: float = 1.5
-## How quickly (s) that turn-rate bank is released once the aim slows or stops.
-@export var bank_release_time: float = 0.1
+## Speed (m/s) treated as the airframe's corner speed by the ported FBW probe.
+@export var corner_speed: float = 120.0
 
 ## Set every tick by the aircraft.
 var instructor_enabled: bool = false
-## false: keys fly the aircraft; only rate assist and limits, no steering toward the aim.
+## false while the pilot flies on the keys: the law stands down (manual handoff).
 var aim_active: bool = true
-var _aim_was_active: bool = true
-var sideslip: float = 0.0
 var aim_direction: Vector3 = Vector3.FORWARD
 var ground_height: float = 0.0
+var sideslip: float = 0.0
 
-## Outputs for HUD/tests.
+## Outputs for the HUD / tests / tools.
 var avoiding_ground: float = 0.0
-var override_weight: Vector3 = Vector3.ZERO
-var aim_rate: Vector3 = Vector3.ZERO
-## Integral (trim) part of the rate loop, in control-surface units.
 var rate_trim: Vector3 = Vector3.ZERO
-var _last_target: Vector3 = Vector3.ZERO
-var _since_aim_change: float = 0.0
-var _aim_interval: float = 1.0 / 60.0
-var _raw_aim_rate_world: Vector3 = Vector3.ZERO
-var _aim_rate_slow: Vector3 = Vector3.ZERO
-var _yaw_integral: float = 0.0
-var _slip_slow: float = 0.0
-var _sustained: float = 0.0
-var _last_off: float = -1.0
-var _closing_rate: float = 0.0
-## Last steering-law internals, for diagnostics.
 var debug := {}
-var _ff_pitch: float = 0.0
+
+# ---- Law state (names follow the original) -------------------------------------------------
+var _prev_fwd := Vector3.ZERO
+var _prev_up := Vector3.ZERO
+var _prev_fwd_valid := false
+var _prev_aim := Vector3.ZERO
+var _prev_aim_valid := false
+var _aim_rate_filt := 0.0
+var _settle_ok := false
+var _heading_rate_filt := 0.0
+var _close_rate_filt := 0.0
+var _prev_az_err := 0.0
+var _prev_az_err_valid := false
+var _yaw_weak := 0.0
+var _i_pitch := 0.0
+var _i_yaw := 0.0
+var _pitch_eff := 1.0
+var _aoa_prev := 0.0
+var _aoa_rate_filt := 0.0
+var _alpha_sched_filt := 1.0
+var _t_bank_slewed := 0.0
+var _e_align_slew := 0.0
+var _roll_rate_filt := 0.0
+var _out := Vector3.ZERO           # x pitch, y yaw, z roll - original convention
+var _engage := 1.0                 # 0 right after manual flying, eases to 1
+var _aim_was_active := true
+var _last_pitch_demand := 0.0      # rad/s, the rate loop's pitch demand last tick (for _pitch_eff)
 
 func update(delta: float) -> void:
 	enable_flight_assist = instructor_enabled
-	enable_target_direction = instructor_enabled and aim_active
-	# Steering resumes after key flying: the aim has been reset to the nose, so start the
-	# aim-rate measurement and the steering terms fresh (no feed-forward spike from the jump).
-	if aim_active and not _aim_was_active:
-		_reset_steering()
-	_aim_was_active = aim_active
+	enable_target_direction = false
 	enable_aoa_limiter = false
-	if instructor_enabled:
-		direction_target = _ground_safe_direction(aim_direction.normalized())
-	super.update(delta)
+	if not instructor_enabled:
+		super.update(delta)
+		return
+	if aim_active:
+		if not _aim_was_active:
+			_reset_law()
+			_engage = 0.0
+		_engage = move_toward(_engage, 1.0, delta / MANUAL_RETURN_TIME)
+		var stick := _chase(_ground_safe_direction(aim_direction.normalized()), delta)
+		# Original convention -> this project: +pitch nose up, +roll left, +yaw nose left.
+		# Manual keys (neutral on release) blend out as the chase eases back in.
+		var chase := Vector3(-stick.x, -stick.y, -stick.z)
+		control_input = control_input.lerp(chase, _engage)
+	_aim_was_active = aim_active
+	flight_assist(delta)
 
-func _reset_steering() -> void:
-	_last_target = Vector3.ZERO
-	_since_aim_change = 0.0
-	_raw_aim_rate_world = Vector3.ZERO
-	aim_rate = Vector3.ZERO
-	_aim_rate_slow = Vector3.ZERO
-	_yaw_integral = 0.0
-	_last_off = -1.0
-	_closing_rate = 0.0
-	override_weight = Vector3.ZERO
-	for pid: aero_PID in [direction_pitch_pid, direction_yaw_pid, direction_roll_pid]:
-		pid._integral_error = 0.0
-		pid._last_error = 0.0
+func _reset_law() -> void:
+	_prev_fwd_valid = false
+	_prev_aim_valid = false
+	_prev_az_err_valid = false
+	_aim_rate_filt = 0.0
+	_heading_rate_filt = 0.0
+	_close_rate_filt = 0.0
+	_i_pitch = 0.0
+	_i_yaw = 0.0
+	_t_bank_slewed = 0.0
+	_e_align_slew = 0.0
+	_out = Vector3.ZERO
 
-func _init() -> void:
-	# Outer loop: angle error (rad) -> rate demand (fraction of max_angular_rates).
-	# Roll error is an angle here, not the addon's lateral acceleration.
-	direction_roll_pid = aero_PID.new(2.0, 0.0, 0.35)
-	direction_pitch_pid = aero_PID.new(4.5, 0.0, 0.05)
-	direction_yaw_pid = aero_PID.new(10.0, 0.0, 0.0)
-	# Inner loop: body-rate error (rad/s) -> control surface command, see flight_assist().
+func _aoa_limit() -> float:
+	# The original reads the game's alphaLimiter; here the limiter of this rate loop.
+	return alpha_limit_deg + alpha_limit_band_deg * 0.5
 
-## Inner rate loop (see flight_assist): proportional gains per axis (pitch, yaw, roll),
-## trim integration rates, the rate-error window (rad/s) inside which trim integrates,
-## and the trim authority.
+static func _signed_heading_deg(from: Vector3, to: Vector3) -> float:
+	# Signed angle in the horizontal plane, + = `to` is right of `from`.
+	var c := from.cross(to)
+	return -rad_to_deg(atan2(c.y, from.dot(to)))
+
+## One tick of the chase law. Returns (pitch, yaw, roll) sticks in the ORIGINAL convention.
+func _chase(aim_dir: Vector3, dt: float) -> Vector3:
+	var b := global_transform.basis
+	var fwd := -b.z
+	var up := b.y
+	var right := b.x
+	var local := Vector3(aim_dir.dot(right), aim_dir.dot(up), aim_dir.dot(fwd))
+	var off := rad_to_deg(fwd.angle_to(aim_dir))
+
+	# Nose rates from the change of the body axes (plane's own motion, never the mouse).
+	var pitch_rate := 0.0
+	var yaw_rate := 0.0
+	var roll_rate := 0.0
+	var prev_fwd_hdg := _prev_fwd
+	var had_prev := _prev_fwd_valid
+	if _prev_fwd_valid and dt > 1e-5:
+		var nose_rate := (fwd - _prev_fwd) / dt
+		pitch_rate = nose_rate.dot(up)
+		yaw_rate = nose_rate.dot(right)
+		roll_rate = ((up - _prev_up) / dt).dot(right)
+	_prev_fwd = fwd
+	_prev_up = up
+	_prev_fwd_valid = true
+
+	# B2 marker-stationary gate.
+	if _prev_aim_valid and dt > 1e-5:
+		var aim_rate := rad_to_deg(_prev_aim.angle_to(aim_dir)) / dt
+		_aim_rate_filt += (dt / (0.15 + dt)) * (aim_rate - _aim_rate_filt)
+	_prev_aim = aim_dir
+	_prev_aim_valid = true
+	_settle_ok = _aim_rate_filt < 3.0
+
+	var fine_blend := clampf(1.0 - off / maxf(1.0, FINE_ANGLE), 0.0, 1.0)
+	var phi := rad_to_deg(atan2(local.x, local.y))
+	var lateral := sqrt(local.x * local.x + local.y * local.y)
+	var align_frac := local.y / lateral if lateral > 1e-4 else 1.0
+	var big_turn := clampf((off - FINE_ANGLE) / maxf(1.0, ALIGN_ANGLE - FINE_ANGLE), 0.0, 1.0)
+
+	# World-frame azimuth error (+ = marker right of the nose heading), heading deprojection.
+	var aim_hw := Vector3(aim_dir.x, 0.0, aim_dir.z)
+	var nose_hw := Vector3(fwd.x, 0.0, fwd.z)
+	var az_err := 0.0
+	if aim_hw.length_squared() > 1e-6 and nose_hw.length_squared() > 1e-6:
+		az_err = _signed_heading_deg(nose_hw, aim_hw)
+	var hdg_conf := nose_hw.length()
+
+	# Nose heading rate (deg/s), low-passed.
+	if had_prev and dt > 1e-5:
+		var prev_nose_hw := Vector3(prev_fwd_hdg.x, 0.0, prev_fwd_hdg.z)
+		if prev_nose_hw.length_squared() > 1e-6 and nose_hw.length_squared() > 1e-6:
+			var raw_hr := _signed_heading_deg(prev_nose_hw, nose_hw) / dt
+			_heading_rate_filt += (dt / (0.35 + dt)) * (raw_hr - _heading_rate_filt)
+
+	# Measured yaw weakness: is the rudder actually closing the heading?
+	var close_raw := (absf(_prev_az_err) - absf(az_err)) / maxf(dt, 1e-4) if _prev_az_err_valid else 0.0
+	_close_rate_filt += (dt / (0.2 + dt)) * (close_raw - _close_rate_filt)
+	var weak_inst := 0.0
+	if absf(az_err) > 1.5:
+		weak_inst = 1.0 - clampf(_close_rate_filt / 6.0, 0.0, 1.0)
+	var w_tau := YAW_ASSIST_RESPONSE if weak_inst > _yaw_weak else YAW_ASSIST_RESPONSE * 4.0
+	_yaw_weak = clampf(_yaw_weak + (dt / (w_tau + dt)) * (weak_inst - _yaw_weak), 0.0, 1.0)
+	_prev_az_err = az_err
+	_prev_az_err_valid = true
+	var assist := _yaw_weak * (1.0 - big_turn) * YAW_ASSIST_STRENGTH
+
+	var v_mag := linear_velocity.length()
+
+	# Live AoA (deg, + = nose above the flight path).
+	var aoa_now := rad_to_deg(angle_of_attack)
+
+	# FBW probe: achievable pitch rate and low-q schedule (corner speed, g limit from the spec).
+	var q_ratio := v_mag * v_mag * air_density / (corner_speed * corner_speed * 1.225)
+	var omega_max := g_limit * 9.81 / maxf(v_mag, 0.75 * corner_speed)
+	if q_ratio < 1.0:
+		omega_max *= clampf(q_ratio, 0.3, 1.0)
+	var q_sched := clampf(q_ratio, 0.3, 1.0)
+
+	# Measured pitch effectiveness: achieved / commanded pitch rate of the rate loop (signed).
+	var p_eff_inst := _pitch_eff
+	if absf(_last_pitch_demand) > 0.05:
+		p_eff_inst = clampf(local_angular_velocity.x / _last_pitch_demand, 0.0, 1.0)
+	else:
+		p_eff_inst = maxf(_pitch_eff, P_EFF_REV_THRESH)
+	var p_tau := 0.10 if p_eff_inst < _pitch_eff else 1.0
+	_pitch_eff = clampf(_pitch_eff + (dt / (p_tau + dt)) * (p_eff_inst - _pitch_eff), 0.0, 1.0)
+
+	# AoA ceiling gates, utilisation schedule, recovery bias.
+	var lim := _aoa_limit()
+	var aoa_margin := minf(4.0, 0.15 * lim)
+	var aoa_fade := maxf(4.0, minf(6.0, 0.25 * lim))
+	var aoa_ceil := lim - aoa_margin
+	var aoa_rate := (aoa_now - _aoa_prev) / dt if dt > 1e-4 else 0.0
+	_aoa_prev = aoa_now
+	_aoa_rate_filt += (dt / (0.15 + dt)) * (aoa_rate - _aoa_rate_filt)
+	var aoa_pred_up := aoa_now + maxf(0.0, _aoa_rate_filt) * 0.30
+	var aoa_pred_dn := aoa_now + minf(0.0, _aoa_rate_filt) * 0.30
+	var aoa_gate_up := clampf((aoa_ceil - aoa_pred_up) / aoa_fade, 0.0, 1.0)
+	var aoa_gate_dn := clampf((aoa_ceil + aoa_pred_dn) / aoa_fade, 0.0, 1.0)
+	var aoa_util := maxf(aoa_pred_up, -aoa_pred_dn) / maxf(1.0, aoa_ceil)
+	var sched_raw := lerpf(1.0, 0.3, clampf((aoa_util - 0.6) / 0.4, 0.0, 1.0))
+	var sched_tau := 0.05 if sched_raw < _alpha_sched_filt else 1.0
+	_alpha_sched_filt += (dt / (sched_tau + dt)) * (sched_raw - _alpha_sched_filt)
+	q_sched = minf(q_sched, _alpha_sched_filt)
+	var aoa_pred_sym := aoa_now + _aoa_rate_filt * 0.30
+	var aoa_recover := (maxf(0.0, aoa_pred_sym - aoa_ceil) - maxf(0.0, -aoa_pred_sym - aoa_ceil)) / aoa_fade
+	omega_max *= maxf(0.3, aoa_gate_up)
+
+	var fine_gain := 1.0 + FINE_GAIN_BOOST * fine_blend * _alpha_sched_filt
+
+	# Anticipatory lead: brake-only, proportionally floored, deprojected; settle-exit ramp.
+	var az_err_pred := az_err - _heading_rate_filt * TURN_LEAD_TIME
+	if az_err >= 0.0:
+		az_err_pred = clampf(az_err_pred, az_err * 0.30, az_err)
+	else:
+		az_err_pred = clampf(az_err_pred, az_err, az_err * 0.30)
+	az_err_pred *= hdg_conf
+
+	# Pitch anti-overshoot brake.
+	var pitch_damp := DAMP + PITCH_BRAKE * clampf(1.0 - off / 25.0, 0.0, 1.0)
+
+	# Fine-regime leaky integrators (frozen while the AoA ceiling bites / demand is capped).
+	var az_tr := az_err_pred * clampf((absf(az_err) - 0.5) / 1.5, 0.0, 1.0)
+	var yaw_capped := absf(az_tr * deg_to_rad(1.0) * ASSIST_TURN_RATE_GAIN) > omega_max
+	if aoa_gate_up >= 1.0 and aoa_gate_dn >= 1.0:
+		_i_pitch = clampf(_i_pitch + (-local.y * FINE_INTEGRAL_GAIN * fine_blend - _i_pitch * FINE_INTEGRAL_LEAK) * dt, -FINE_INTEGRAL_CAP, FINE_INTEGRAL_CAP)
+	if not yaw_capped:
+		_i_yaw = clampf(_i_yaw + (local.x * FINE_INTEGRAL_GAIN * fine_blend - _i_yaw * FINE_INTEGRAL_LEAK) * dt, -FINE_INTEGRAL_CAP, FINE_INTEGRAL_CAP)
+
+	# ---- EvolvedLegacy law -------------------------------------------------------------
+	var pull_gate := lerpf(1.0, clampf(align_frac, 0.0, 1.0), ROLL_PITCH_COORDINATION * big_turn)
+	var omega := clampf(az_tr * deg_to_rad(1.0) * ASSIST_TURN_RATE_GAIN, -omega_max, omega_max)
+	var vb := maxf(BANK_SPEED_FLOOR, v_mag)
+	var t_bank := clampf(rad_to_deg(atan(omega * vb / 9.81)), -MAX_BANK_ANGLE, MAX_BANK_ANGLE)
+	# B2 fine-settle micro-bank for the last half degree.
+	var settle_on := false
+	if _settle_ok and absf(az_err) < 0.5 and absf(t_bank) < 1e-3:
+		t_bank = clampf(8.0 * az_err, -4.0, 4.0) * hdg_conf
+		settle_on = true
+	t_bank = move_toward(_t_bank_slewed, t_bank, BANK_SLEW_RATE * dt)
+	_t_bank_slewed = t_bank
+
+	var pull_taper := clampf(absf(az_err) / maxf(0.5, COORD_PULL_RELEASE_ANGLE), 0.0, 1.0)
+	var coord_pull := clampf(COORD_PULL_GAIN * absf(sin(deg_to_rad(t_bank))) * pull_taper * assist, 0.0, COORD_PULL_CAP)
+
+	var p_err := -local.y * SENS * fine_gain * pull_gate
+	p_err *= maxf(0.3, _pitch_eff) if _pitch_eff >= P_EFF_REV_THRESH else _pitch_eff
+	var tgt_p := clampf(((p_err - coord_pull) * q_sched + _i_pitch + pitch_rate * pitch_damp) * PITCH_GAIN, -1.0, 1.0)
+
+	var yaw_scale := lerpf(1.0, TURN_YAW_SCALE, big_turn)
+	var yaw_weak_fade := 1.0 - YAW_WEAK_FADE * assist
+	var y_err := local.x * SENS * fine_gain * yaw_scale * yaw_weak_fade
+	var tgt_y := clampf((y_err + _i_yaw - yaw_rate * DAMP) * YAW_GAIN, -1.0, 1.0)
+
+	var e_fine := right.y + sin(deg_to_rad(t_bank))
+	var e_align_tgt := clampf(phi / 90.0, -1.5, 1.5) if lateral > 0.10 else 0.0
+	var e_align_rate := 3.0 if absf(phi) > 135.0 else 30.0
+	_e_align_slew = move_toward(_e_align_slew, e_align_tgt, e_align_rate * dt)
+	var az_al := maxf(0.0, absf(az_err) - FINE_BANK_DEADZONE)
+	var lateral_hold := clampf(az_al / maxf(0.01, EVOLVED_ALIGN_HOLD_DEG), 0.0, 1.0)
+	var blend_weight := maxf(big_turn, lateral_hold)
+	var below_suppress := clampf(-align_frac, 0.0, 1.0) * (1.0 - lateral_hold) * clampf((1.0 - big_turn) / 0.3, 0.0, 1.0)
+	blend_weight *= (1.0 - below_suppress)
+	var roll_err := lerpf(e_fine, _e_align_slew, blend_weight)
+	_roll_rate_filt += (dt / (ROLL_RATE_SMOOTHING + dt)) * (roll_rate - _roll_rate_filt)
+	var tgt_r := clampf((roll_err - _roll_rate_filt * ROLL_DAMPING) * ROLL_GAIN, -1.0, 1.0)
+
+	# ---- Condition: AoA gates (cut only the command driving AoA outward), recovery bias ---
+	tgt_p *= aoa_gate_up if tgt_p < 0.0 else aoa_gate_dn
+	aoa_recover *= _pitch_eff
+	if aoa_recover != 0.0:
+		tgt_p = clampf(tgt_p + 0.5 * tanh(aoa_recover * 0.5), -1.0, 1.0)
+
+	# Output slew limit.
+	var slew := OUTPUT_SLEW * dt
+	_out.x = move_toward(_out.x, tgt_p, slew)
+	_out.y = move_toward(_out.y, tgt_y, slew)
+	_out.z = move_toward(_out.z, tgt_r, slew)
+
+	debug = {"off": off, "phi": phi, "az_err": az_err, "az_pred": az_err_pred, "big_turn": big_turn,
+		"t_bank": t_bank, "settle": settle_on, "yaw_weak": _yaw_weak, "p_eff": _pitch_eff,
+		"aoa_gate_up": aoa_gate_up, "q_sched": q_sched, "i_pitch": _i_pitch, "i_yaw": _i_yaw}
+	return _out
+
+# ---- Rate loop: the "fly-by-wire" the ported law commands --------------------------------
+
+## Proportional gains per axis (pitch, yaw, roll), trim integration rates, the rate-error
+## window (rad/s) inside which trim integrates, and the trim authority.
 const RATE_P := Vector3(1.4, 2.0, 0.3)
 const RATE_I := Vector3(15.0, 2.0, 0.3)
 const TRIM_WINDOW := Vector3(0.25, 0.2, 0.3)
 const TRIM_LIMIT := 0.6
-const RUDDER_TRIM_BLEED := 0.3
-const YAW_ANGLE_I := 15.0
-const PITCH_RATE_DAMPING := 0.3
-## Elevator per rad/s of pitch rate at the tuning speed (manoeuvre feed-forward).
-const ELEVATOR_PER_RATE := 0.0
-## Smoothing (s) of that feed-forward, so a stopping aim ramps the pull out instead of
-## stepping it (a step slams the elevator and the nose swings past and dips back).
-const ELEVATOR_FF_TIME := 0.05
-## Max sideways acceleration (m/s^2, ~6 deg of bank) used to bring the flight path round.
-const PATH_BANK_ACCEL := 1.0
-## Gain (1/s) of the acceleration that swings the nose onto the aim (bank-to-turn).
-const SWING_GAIN := 1.4
-## Cap (in g) of that acceleration in the bank calculation: lower keeps gravity in the
-## picture, so the aircraft does not lie at 90+ deg of bank when the aim is only slightly
-## off level (and then has to roll out at the end, losing the nose). The pull itself is not
-## limited by this - the pitch loop flies the full G.
-const SWING_CAP_G := 6.5
-## How much the pull is eased (0..1) while a big roll is in progress.
-const ROLL_PRIORITY := 0.6
-## Look-ahead (s) on the closing rate when sizing the bank (time to roll out).
-const ROLL_LEAD := 0.3
 
-## Body-frame rotation rate of the aim direction itself, low-pass filtered.
-## Mouse input moves the aim once per rendered frame, not every physics tick, so the rate is
-## measured between actual aim changes; the aim counts as stopped only when no change has
-## arrived for longer than a frame (aim_hold_time).
-func _update_aim_rate(target_world: Vector3, delta: float) -> void:
-	_since_aim_change += delta
-	if _last_target == Vector3.ZERO:
-		_last_target = target_world
-		return
-	var angle := _last_target.angle_to(target_world)
-	if angle > 1e-7:
-		# Typical time between aim updates (= frame time), so a stop is noticed after ~1.5
-		# frames whatever the frame rate.
-		_aim_interval = lerpf(_aim_interval, maxf(_since_aim_change, delta), 0.2)
-		var axis := _last_target.cross(target_world)
-		if axis.length() > 1e-12:
-			_raw_aim_rate_world = axis.normalized() * minf(angle / maxf(_since_aim_change, delta), 3.0)
-		_last_target = target_world
-		_since_aim_change = 0.0
-	elif _since_aim_change > clampf(_aim_interval * 1.6, delta * 1.5, aim_hold_time):
-		_raw_aim_rate_world = Vector3.ZERO
-	var raw := _raw_aim_rate_world * global_transform.basis
-	var tau := aim_rate_filter_time if raw.length() >= aim_rate.length() * 0.5 else aim_rate_release_time
-	aim_rate = aim_rate.lerp(raw, minf(1.0, delta / tau))
-
-## Steering law. Replaces the addon's target_direction(), which steers pitch/yaw by the nose
-## but rolls by the velocity vector; when those disagree it settles banked and slipping a
-## few degrees off the aim. Here everything is referenced to the nose:
-##  - pitch: angle to the aim in the aircraft's vertical plane;
-##  - roll: turns the lift vector toward the acceleration needed to swing the nose onto
-##    the aim (plus gravity compensation), so wings level once the nose is on target;
-##  - yaw: only for fine corrections when the aim is within a few degrees of the nose.
-func _autopilot(delta: float) -> Vector3:
-	var basis := global_transform.basis
-	_update_aim_rate(direction_target.normalized(), delta)
-	var target := direction_target.normalized() * basis
-	var off_angle := target.angle_to(Vector3.FORWARD)
-	var pitch_error := atan2(target.y, -target.z)
-	# Small offsets are corrected with yaw (rudder) and pitch; banking for them makes the
-	# aircraft rock with every small mouse movement. Bank-to-turn takes over for larger ones.
-	var yaw_error := atan2(-target.x, -target.z) * (1.0 - smoothstep(deg_to_rad(yaw_zone_deg), deg_to_rad(yaw_zone_deg * 3.0), off_angle))
-	if disable_yaw_on_immelmann and absf(pitch_error) >= PI * 0.5:
-		yaw_error = 0.0
-	var speed := maxf(linear_velocity.length(), 1.0)
-	# Acceleration that swings the nose onto the aim: its sideways part only beyond the yaw
-	# zone. Plus the turn acceleration the aim's own motion asks for (aim_rate x velocity),
-	# smoothed more than the rate feed-forward so per-frame mouse steps don't twitch the
-	# wings; without it the bank in a steady turn could only come from a steady lag.
-	# Capped at what the airframe can pull: beyond that a larger swing term only drowns out
-	# gravity, so a steep bank is held until the last degrees and the roll-out comes too
-	# late (recorded: 100 deg of bank, nose dropped 5 deg below the aim).
-	# Lead: the roll-out takes time, so size the swing on the offset that will remain after
-	# ~ROLL_LEAD seconds at the current closing rate. Without it a steep bank is held until
-	# the last degrees and the nose, still swinging, overshoots past the aim (recorded at
-	# ~95 deg of bank: 3 deg below the aim).
-	var closing := 0.0
-	if delta > 0.0 and _last_off >= 0.0:
-		closing = (_last_off - off_angle) / delta
-	_last_off = off_angle
-	_closing_rate = lerpf(_closing_rate, closing, minf(1.0, delta / 0.1))
-	# Only matters when there is a big roll-out ahead (steep bank); elsewhere it would just
-	# slow the closing on the aim.
-	var up_lead := Vector3.UP * basis
-	var lead := ROLL_LEAD * smoothstep(deg_to_rad(30.0), deg_to_rad(70.0), absf(atan2(-up_lead.x, up_lead.y)))
-	var predicted_off := maxf(off_angle - maxf(_closing_rate, 0.0) * lead, 0.0)
-	var lead_scale := predicted_off / maxf(off_angle, 1e-4)
-	var swing := (target - Vector3.FORWARD) * speed * SWING_GAIN * lead_scale
-	swing = swing.limit_length(SWING_CAP_G * 9.81)
-	swing.x *= smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle)
-	# Slowly filtered and with a dead zone, so it only answers sustained aim movement:
-	# flicks and hand tremor stay with yaw/pitch.
-	# Asymmetric: slow to build up (rejects tremor and single flicks), quick to drop when
-	# the aim stops, so the aircraft does not keep turning past it.
-	var rising := aim_rate.length() > _aim_rate_slow.length()
-	var tau := bank_filter_time if rising else bank_release_time
-	_aim_rate_slow = _aim_rate_slow.lerp(aim_rate, minf(1.0, delta / tau))
-	var sustained := smoothstep(deg_to_rad(bank_rate_zone_dps), deg_to_rad(bank_rate_zone_dps * 3.0), _aim_rate_slow.length())
-	_sustained = sustained
-	var turn_accel := _aim_rate_slow.cross(linear_velocity * basis) * aim_rate_feed_forward * sustained
-	# When the nose is on the aim but the flight path is not (a large sideslip held on the
-	# rudder, e.g. after a reversal), bank toward the aim relative to the flight path so the
-	# path comes round and the rudder can centre. Sideslip is a smooth physical state, so
-	# this does not react to mouse jitter.
-	# Gentle: filtered slip, a threshold above what flicks produce, and a capped bank.
-	var path_dir := linear_velocity.normalized() * basis
-	_slip_slow = lerpf(_slip_slow, sideslip, minf(1.0, delta / 0.8))
-	var slip_weight := smoothstep(deg_to_rad(1.0), deg_to_rad(4.0), absf(_slip_slow))
-	var path_turn := Vector3(clampf((target - path_dir).x * speed * 1.5, -PATH_BANK_ACCEL, PATH_BANK_ACCEL) * slip_weight, 0.0, 0.0)
-	var wanted := swing + Vector3.UP * 9.81 * basis + turn_accel + path_turn
-	var bank_error := 0.0
-	if Vector2(wanted.x, wanted.y).length() > 0.5:
-		bank_error = atan2(-wanted.x, wanted.y)
-	# Small aim offsets straight below: don't roll inverted for them, just push.
-	if wanted.y < 0.0 and off_angle < deg_to_rad(20.0):
-		bank_error = atan2(-wanted.x, -wanted.y)
-	# Close to the aim and not turning: wings level, so rudder moves the nose purely sideways
-	# on screen and elevator purely up/down. (Corrections made while still banked move the
-	# nose diagonally - with a bank, "sideways" for the rudder is partly "down" on screen.)
-	# Bank-to-turn only for big offsets, a sustained aim turn, or a persistent sideslip.
-	var up_body := Vector3.UP * basis
-	# Not in steep climbs/dives: rolling round a nose pointing nearly straight up or down
-	# does nothing for the aim and only disturbs it (recorded: 70 deg dive, slow roll from
-	# inverted, nose drifted 1.4 deg below the aim).
-	var nose_pitch := absf(asin(clampf((-basis.z).y, -1.0, 1.0)))
-	var level_error := atan2(-up_body.x, up_body.y) * (1.0 - smoothstep(deg_to_rad(45.0), deg_to_rad(65.0), nose_pitch))
-	var bank_weight := maxf(smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle), maxf(sustained, slip_weight))
-	var roll_error := lerpf(level_error, bank_error, bank_weight)
-	# The airframe answers more slowly at low speed: soften the pitch loop there.
-	debug = {"off": rad_to_deg(off_angle), "pitch_err": rad_to_deg(pitch_error), "yaw_err": rad_to_deg(yaw_error), "roll_err": rad_to_deg(roll_error), "bank_err": rad_to_deg(bank_error), "level_err": rad_to_deg(level_error), "bank_w": bank_weight, "sustained": sustained, "slip_w": slip_weight}
-	# Roll first, then pull: near the stall the down-going aileron stalls its wing section and
-	# the roll reverses (recorded: full aileron, aircraft kept rolling the other way while the
-	# nose dropped). When a big roll is needed, ease the pull to keep the ailerons working.
-	var unload := 1.0 - ROLL_PRIORITY * smoothstep(deg_to_rad(15.0), deg_to_rad(45.0), absf(roll_error))
-	direction_pitch_pid.update(delta, pitch_error * clampf(air_speed / tuned_airspeed, 0.6, 1.0) * unload)
-	direction_yaw_pid.update(delta, yaw_error)
-	# Small integral on the yaw angle so the nose ends exactly on the aim (proportional yaw
-	# alone leaves a droop against the airframe's weathervane stability). Only integrates
-	# while the aim is settled and the error small, so turns and flicks cannot wind it up.
-	if _aim_rate_slow.length() < deg_to_rad(bank_rate_zone_dps) and absf(yaw_error) < deg_to_rad(1.5):
-		_yaw_integral = clampf(_yaw_integral + yaw_error * delta, -0.02, 0.02)
-	else:
-		_yaw_integral *= exp(-delta / 0.3)
-	direction_roll_pid.update(delta, roll_error)
-	var ff := Vector3(aim_rate.x / max_angular_rates.x, aim_rate.y / max_angular_rates.y, 0.0) * aim_rate_feed_forward
-	var yaw_i := Vector3(0.0, YAW_ANGLE_I * _yaw_integral, 0.0)
-	# Brake anticipation on pitch: zero while the nose turns with the aim; when the aim
-	# stops, the nose's remaining pitch rate asks for an early slow-down, so it does not
-	# swing past the aim.
-	ff.x += PITCH_RATE_DAMPING * (aim_rate.x - local_angular_velocity.x) / max_angular_rates.x
-	return (Vector3(direction_pitch_pid.output, direction_yaw_pid.output, direction_roll_pid.output) + ff + yaw_i).clamp(-Vector3.ONE, Vector3.ONE)
-
-func target_direction(delta: float) -> void:
-	if not enable_target_direction:
-		return
-	var manual := control_input
-	var auto := _autopilot(delta)
-	for i in 3:
-		if absf(manual[i]) > override_threshold:
-			override_weight[i] = 1.0
-		else:
-			override_weight[i] = move_toward(override_weight[i], 0.0, delta / override_release_time)
-	if override_weight.x > 0.5:
-		direction_pitch_pid._integral_error = 0.0
-	if override_weight.y > 0.5:
-		direction_yaw_pid._integral_error = 0.0
-	if override_weight.z > 0.5:
-		direction_roll_pid._integral_error = 0.0
-	control_input = Vector3(
-		lerpf(auto.x, manual.x, override_weight.x),
-		lerpf(auto.y, manual.y, override_weight.y),
-		lerpf(auto.z, manual.z, override_weight.z)).clamp(-Vector3.ONE, Vector3.ONE)
-
-## Rate loop. Replaces the addon's flight_assist(): there the G limiter rescales the whole
-## pitch-rate range (at low speed max rate 1.3 -> ~0.6 rad/s), which silently halves every
-## pitch demand. Here the G limit only caps the demand. Also an AoA limiter that eases the
-## pull only, instead of scaling all axes.
+## Commands are body-rate demands (fractions of max_angular_rates). The G limit caps the
+## pitch demand; the trim (integral) part is in surface units with conditional integration
+## so it holds trim without winding up during manoeuvres; a pull-only AoA limiter.
 func flight_assist(delta: float) -> void:
 	var demand := control_input * max_angular_rates
+	# Pitch scaled like the original's target game FBW ("protected law"): full stick commands
+	# the G-limited pitch rate g*9.81/max(V, 0.75*Vc), reduced by q_ratio below corner speed.
+	# The ported law's gains assume this scaling; a fixed max rate makes the loop ~3x hotter
+	# at speed.
+	demand.x = control_input.x * fbw_pitch_rate()
 	if enable_g_limiter and air_speed > 1.0:
 		var zero_effort_g := global_transform.basis.y.dot(Vector3.DOWN)
 		var pos_rate := maxf(0.0, (g_limit + zero_effort_g) * 9.81 / air_speed)
 		var neg_rate := maxf(0.0, (negative_g_limit - zero_effort_g) * 9.81 / air_speed)
 		demand.x = clampf(demand.x, -neg_rate, pos_rate)
-	# Coordinated yaw rate: with no sideslip the nose yaws with the flight path, which gravity
-	# curves sideways in a bank (r = g * up_body.x / V). Holding body yaw rate at zero instead
-	# pinned full top rudder in steep banks, and the sideslip that made then fought the
-	# roll-out (recorded: 100 deg of bank, roll-out at 0.3 rad/s, nose dropped 5 deg).
-	var up_body := Vector3.UP * global_transform.basis
-	# Only in steep banks and while the aim is not turning: when the aim turns, its rate
-	# feed-forward already carries the turn's yaw rate and adding this double-counts it.
-	var steep_bank := smoothstep(deg_to_rad(35.0), deg_to_rad(65.0), absf(atan2(-up_body.x, up_body.y)))
-	demand.y += 9.81 * up_body.x / maxf(air_speed, 30.0) * steep_bank * (1.0 - _sustained)
-	# Roll about the flight path, not the fuselage: at angle of attack a body-axis roll turns
-	# AoA into sideslip (recorded: 13 deg of slip after a fast roll-out, held on full
-	# rudder). The matching yaw rate is roll rate * tan(AoA).
-	# Only for real rolls: small aileron kicks during fine aim don't build slip worth chasing.
-	demand.y += demand.z * tan(clampf(angle_of_attack, -0.4, 0.4)) * smoothstep(0.5, 1.5, absf(demand.z))
+	_last_pitch_demand = demand.x
 	angular_rate_error = demand - local_angular_velocity
-	# Proportional part scaled with dynamic pressure; the trim (integral) part is in surface
-	# units and only integrates near the demanded rate and when not saturated, so it can
-	# hold large trim offsets (high speed) without winding up during manoeuvres.
 	var adjust := 1.0
 	if enable_control_adjustment:
 		adjust = FlightAssist.get_control_adjustment_factor(air_speed, air_density, tuned_airspeed, tuned_density, min_accounted_airspeed, min_accounted_air_density)
 	var proportional := Vector3(RATE_P.x * angular_rate_error.x, RATE_P.y * angular_rate_error.y, RATE_P.z * angular_rate_error.z) * adjust
-	# Manoeuvre feed-forward: the elevator a pitch rate needs (~ rate / V). Without it the
-	# trim term takes over the steady pull and, frozen once the pull ends, keeps the elevator
-	# back so the nose swings past the aim.
-	var speed_ratio := clampf(air_speed / tuned_airspeed, 0.5, 2.0)
-	# Driven by the aim's own pitch rate (the reference), not by the feedback demand: it
-	# carries a steady pull without adding loop gain, and drops out as soon as the aim stops.
-	_ff_pitch = lerpf(_ff_pitch, local_angular_velocity.x, minf(1.0, delta / ELEVATOR_FF_TIME))
-	var manoeuvre := Vector3(ELEVATOR_PER_RATE * _ff_pitch * adjust * speed_ratio, 0.0, 0.0)
-	control_command = (proportional + manoeuvre + rate_trim).clamp(-Vector3.ONE, Vector3.ONE)
-	# Rudder trim built up in a turn is not needed once the aim stops moving (straight flight
-	# needs none); bleed it off so it does not hold the nose past the aim afterwards.
-	if _aim_rate_slow.length() < deg_to_rad(bank_rate_zone_dps):
-		rate_trim.y *= exp(-delta / RUDDER_TRIM_BLEED)
+	control_command = (proportional + rate_trim).clamp(-Vector3.ONE, Vector3.ONE)
 	for axis in 3:
 		var near := absf(angular_rate_error[axis]) < TRIM_WINDOW[axis]
 		var saturated := absf(control_command[axis]) > 0.98
@@ -336,6 +371,17 @@ func flight_assist(delta: float) -> void:
 	var alpha_deg := rad_to_deg(angle_of_attack)
 	if control_command.x > 0.0 and alpha_deg > alpha_limit_deg:
 		control_command.x *= clampf(1.0 - (alpha_deg - alpha_limit_deg) / alpha_limit_band_deg, 0.0, 1.0)
+
+## Full-stick pitch rate (rad/s) of the emulated FBW, also the law's achievable-rate probe.
+func fbw_pitch_rate() -> float:
+	var v := maxf(air_speed, 1.0)
+	var q_ratio := v * v * air_density / (corner_speed * corner_speed * 1.225)
+	var rps := g_limit * 9.81 / maxf(v, 0.75 * corner_speed)
+	if q_ratio < 1.0:
+		rps *= clampf(q_ratio, 0.3, 1.0)
+	return rps
+
+# ---- Ground avoidance (this project's addition, applied to the aim before the law) -------
 
 ## Altitude lost while pulling out of the current dive at the G limit, plus margins.
 func pull_out_height(velocity: Vector3) -> float:

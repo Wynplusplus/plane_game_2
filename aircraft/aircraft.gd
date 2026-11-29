@@ -22,14 +22,26 @@ var ground_height_func: Callable = func(_pos: Vector3) -> float: return 0.0
 ## Felt load factor along the aircraft's up axis, smoothed.
 var g_load: float = 1.0
 
-static func create(aircraft_spec: AircraftSpec) -> Aircraft:
+static func create(aircraft_spec: AircraftSpec, instructor_law := "chase") -> Aircraft:
 	var aircraft := Aircraft.new()
 	aircraft.spec = aircraft_spec
+	aircraft.law = instructor_law
 	aircraft._build()
 	return aircraft
 
-func instructor() -> InstructorAssist:
-	return control.flight_assist as InstructorAssist
+## Instructor laws: "chase" = port of wt-mouse-aim (default), "legacy" = Contrail's own.
+const LAWS := ["chase", "legacy"]
+var law: String = "chase"
+
+## The active instructor (InstructorAssist or LegacyInstructorAssist; same interface, so
+## untyped on purpose).
+func instructor():
+	return control.flight_assist
+
+## Switches the instructor law in flight.
+func set_law(new_law: String) -> void:
+	law = new_law
+	control.flight_assist = _make_instructor()
 
 ## Indicated airspeed in m/s.
 func ias() -> float:
@@ -48,7 +60,7 @@ func start_in_air(pos: Vector3, heading_dir: Vector3, speed: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
-	var assist := instructor()
+	var assist = instructor()
 	assist.instructor_enabled = pilot.mouse_aim
 	assist.aim_direction = pilot.aim_dir
 	assist.aim_active = pilot.aim_active
@@ -118,16 +130,28 @@ func _make_control_config() -> AeroControlConfig:
 	config.axis_configs = axes
 	return config
 
-func _make_instructor() -> InstructorAssist:
+func _make_instructor() -> FlightAssist:
+	if law == "legacy":
+		var legacy := LegacyInstructorAssist.new()
+		legacy.max_angular_rates = Vector3(spec.max_rates.x, 0.4, spec.max_rates.z)  # its tuning
+		legacy.g_limit = spec.g_limit
+		legacy.negative_g_limit = spec.negative_g_limit
+		legacy.alpha_limit_deg = spec.alpha_limit_deg
+		legacy.tuned_airspeed = spec.tuned_airspeed
+		legacy.min_accounted_airspeed = spec.tuned_airspeed * 0.85
+		return legacy
 	var assist := InstructorAssist.new()
 	assist.max_angular_rates = spec.max_rates
 	assist.g_limit = spec.g_limit
 	assist.negative_g_limit = spec.negative_g_limit
 	assist.alpha_limit_deg = spec.alpha_limit_deg
 	assist.tuned_airspeed = spec.tuned_airspeed
-	# Below the tuning speed the dynamic-pressure scaling would raise the rate-loop gains
-	# (up to 2.8x at 0.6); with the slower low-speed airframe that oscillates.
+	# Below the tuning speed the dynamic-pressure scaling would raise the rate-loop gains.
 	assist.min_accounted_airspeed = spec.tuned_airspeed * 0.85
+	# Corner speed (lowest speed reaching the G limit) = clean stall speed * sqrt(g_limit),
+	# stall speed from weight, wing area and clean CLmax at sea level.
+	var stall_speed := sqrt(2.0 * spec.mass * 9.81 / (1.225 * spec.wing_area * spec.wing_cl_max))
+	assist.corner_speed = stall_speed * sqrt(spec.g_limit)
 	return assist
 
 func _section(part: String, chord: float, span: float, ar: float, pos: Vector3, basis_: Basis) -> LiftSurface3D:

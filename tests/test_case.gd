@@ -6,6 +6,8 @@ var tree: SceneTree
 var errors: Array[String] = []
 var log_lines: Array[String] = []
 var world: Node3D
+## Instructor law for spawned aircraft ("chase" = wt-mouse-aim port, "legacy" = own law).
+var law := "chase"
 
 const TICKS_PER_SECOND := 120
 
@@ -31,7 +33,7 @@ func make_world() -> Node3D:
 func spawn(spec: AircraftSpec, altitude: float, speed: float, heading := Vector3.FORWARD) -> Aircraft:
 	if world == null:
 		make_world()
-	var aircraft := Aircraft.create(spec)
+	var aircraft := Aircraft.create(spec, law)
 	world.add_child(aircraft)
 	aircraft.start_in_air(Vector3(0, altitude, 0), heading, speed)
 	return aircraft

@@ -4,6 +4,11 @@ extends TestCase
 
 const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
 
+func _init() -> void:
+	# These targets were written for Contrail's own law (now "legacy", switchable with N);
+	# the wt-mouse-aim port has its own tests in test_chase_law.gd.
+	law = "legacy"
+
 func test_turn_90_right() -> void:
 	var spec := Spit.make()
 	var ac := spawn(spec, 1500.0, 120.0)
@@ -39,11 +44,13 @@ func test_manual_roll_override_and_release() -> void:
 	var ac := spawn(Spit.make(), 1500.0, 120.0)
 	ac.pilot.aim_dir = Vector3.FORWARD
 	ac.pilot.roll = -1.0  # roll right
+	ac.pilot.aim_active = false  # keys take over (manual handoff)
 	await run(0.8)
 	var bank := rad_to_deg(ac.bank_angle)
 	note("bank after 0.8 s manual roll: %.0f" % bank)
 	check(bank < -40.0, "manual roll did not override: bank %.0f" % bank)
 	ac.pilot.roll = 0.0
+	ac.pilot.aim_active = true
 	await run(8.0)
 	var bank_after := rad_to_deg(ac.bank_angle)
 	var heading_err := absf(heading_deg(ac.linear_velocity))

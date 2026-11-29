@@ -56,7 +56,7 @@ static func make() -> AircraftSpec:
 
 	s.g_limit = 7.5
 	s.negative_g_limit = 3.5
-	s.max_rates = Vector3(1.3, 0.4, 3.0)
+	s.max_rates = Vector3(1.3, 0.8, 3.0)
 	s.alpha_limit_deg = 15.0    # slats delay the stall
 	s.tuned_airspeed = 120.0
 

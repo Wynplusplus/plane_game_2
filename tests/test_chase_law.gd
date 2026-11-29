@@ -1,0 +1,84 @@
+extends TestCase
+## The wt-mouse-aim chase law (default instructor): convergence and safety. Its feel numbers
+## against the user-reported symptoms are measured by tests/chase_scorecard.gd (not gated:
+## the original is a follow-point law with no aim-rate feed-forward, so tracking a moving
+## aim lags by design).
+
+const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
+
+func test_converges_on_small_steps() -> void:
+	for dir: Vector3 in [Vector3(0, 0.0524, -1).normalized(), Vector3(0.0524, 0, -1).normalized(), Vector3(-0.0524, -0.0524, -1).normalized()]:
+		var ac := spawn(Spit.make(), 1500.0, 110.0)
+		await run(1.0)
+		ac.pilot.aim_dir = dir
+		await run(4.0)
+		var err := rad_to_deg((-ac.global_basis.z).angle_to(dir))
+		note("3 deg step %s: %.2f deg off after 4 s" % [dir, err])
+		check(err < 0.5, "did not settle on a 3 deg step (%.2f deg)" % err)
+		cleanup()
+
+func test_turn_90_and_reversal() -> void:
+	var ac := spawn(Spit.make(), 1500.0, 120.0)
+	ac.pilot.aim_dir = Vector3.RIGHT
+	var max_g := 0.0
+	for i in 15 * TICKS_PER_SECOND:
+		await tree.physics_frame
+		max_g = maxf(max_g, ac.g_load)
+	var nose_err := rad_to_deg((-ac.global_basis.z).angle_to(Vector3.RIGHT))
+	note("90 deg turn: nose %.2f deg off after 15 s, max %.1f g, alt %.0f" % [nose_err, max_g, ac.altitude])
+	check(nose_err < 1.0, "90 deg turn: nose %.2f deg off" % nose_err)
+	check(max_g < Spit.make().g_limit + 1.0, "exceeded G limit: %.1f" % max_g)
+	cleanup()
+	ac = spawn(Spit.make(), 2000.0, 130.0)
+	ac.pilot.aim_dir = Vector3.BACK
+	await run(25.0)
+	nose_err = rad_to_deg((-ac.global_basis.z).angle_to(Vector3.BACK))
+	note("180 reversal: nose %.2f deg off after 25 s, alt %.0f" % [nose_err, ac.altitude])
+	check(nose_err < 2.0, "180 deg reversal: nose %.2f deg off" % nose_err)
+
+func test_holding_still_is_steady() -> void:
+	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	await run(8.0)
+	var rates := ac.local_angular_velocity
+	note("hands on the mouse, aim ahead: rates %s after 8 s" % rates)
+	check(rates.length() < 0.02, "not steady with a still aim: %s" % rates)
+
+func test_ground_avoidance_in_dive() -> void:
+	var ac := spawn(Spit.make(), 800.0, 150.0)
+	var dive := Vector3(0, -sin(deg_to_rad(45.0)), -cos(deg_to_rad(45.0)))
+	ac.global_transform = Transform3D(Basis.looking_at(dive, Vector3.UP), ac.global_position)
+	ac.linear_velocity = dive * 150.0
+	ac.pilot.aim_dir = dive
+	var min_alt := 1e9
+	for i in 15 * TICKS_PER_SECOND:
+		await tree.physics_frame
+		min_alt = minf(min_alt, ac.altitude)
+	note("dive from 800 m at 45 deg: min alt %.0f" % min_alt)
+	check(min_alt > 20.0, "flew into the ground (min alt %.0f)" % min_alt)
+
+func test_low_speed_disturbance_damps() -> void:
+	for id: String in ["spitfire_mk5", "bf109_f4", "p51d"]:
+		var ac := spawn(load("res://aircraft/data/%s.gd" % id).make(), 800.0, 62.0)
+		ac.angular_velocity = ac.global_basis * Vector3(0.6, 0.1, 0.8)
+		await run(7.0)
+		var rates := ac.local_angular_velocity
+		note("%s after kick at 220 km/h: rates %s" % [id, rates])
+		check(rates.length() < 0.05, "%s still oscillating: %s" % [id, rates])
+		cleanup()
+
+func test_keys_take_over_and_hand_back() -> void:
+	var ac := spawn(Spit.make(), 1500.0, 110.0)
+	ac.pilot.aim_dir = Vector3.RIGHT
+	ac.pilot.aim_active = false
+	await run(2.0)
+	check(absf(heading_deg(ac.linear_velocity)) < 3.0, "law steered while the keys had the aircraft")
+	ac.pilot.pitch = 1.0
+	await run(0.5)
+	check(ac.local_angular_velocity.x > 0.2, "pitch key did not pitch the aircraft")
+	ac.pilot.pitch = 0.0
+	ac.pilot.aim_dir = -ac.global_basis.z
+	ac.pilot.aim_active = true
+	await run(4.0)
+	var err := rad_to_deg((-ac.global_basis.z).angle_to(ac.pilot.aim_dir))
+	note("after handing back: nose %.2f deg off the (reset) aim" % err)
+	check(err < 1.0, "did not settle after the hand-back (%.2f deg)" % err)

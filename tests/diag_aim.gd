@@ -40,7 +40,7 @@ func track(spec: AircraftSpec, rate_dps: float) -> String:
 		await tree.physics_frame
 		if i > 3 * TICKS_PER_SECOND and i % 60 == 0:
 			errs.append("%.1f" % nose_error_deg(ac, aim))
-			var fa := ac.instructor()
+			var fa = ac.instructor()
 			note("   bank %.1f rate %s demand %s cmd %s pitchPID p %.3f i %.3f err %.3f rateerr %s" % [rad_to_deg(ac.bank_angle), ac.local_angular_velocity, fa.control_input * fa.max_angular_rates, fa.control_command, fa.pitch_assist_pid.proportional_output, fa.pitch_assist_pid.integral_output, fa.pitch_assist_pid._last_error, fa.angular_rate_error])
 	cleanup()
 	return "track %.0f deg/s: lag %s deg" % [rate_dps, ", ".join(errs)]

@@ -36,7 +36,7 @@ static func screen_err(aim: Vector3, nose: Vector3, cam_up: Vector3) -> Vector2:
 ## err_rms (deg), bank_rms (deg), rudder_sat / aileron_sat (fraction at the stops),
 ## dropping (fraction of time the nose is below the aim and itself moving down while the
 ## aim is not - the "nose drops just before reaching the aim" symptom), drop_times.
-static func score(tree: SceneTree, path: String, from_s := 0.0, to_s := 1e9) -> Dictionary:
+static func score(tree: SceneTree, path: String, from_s := 0.0, to_s := 1e9, law := "chase") -> Dictionary:
 	var all_rows := load_rows(path)
 	var rows: Array[Dictionary] = []
 	if not all_rows.is_empty():
@@ -52,7 +52,7 @@ static func score(tree: SceneTree, path: String, from_s := 0.0, to_s := 1e9) -> 
 	var spec: AircraftSpec = load("res://aircraft/data/%s.gd" % r0["aircraft"]).make()
 	var world := Node3D.new()
 	tree.root.add_child(world)
-	var ac := Aircraft.create(spec)
+	var ac := Aircraft.create(spec, law)
 	world.add_child(ac)
 	ac.global_transform = Transform3D(Basis.looking_at(v3(r0, "nose"), v3(r0, "up")), Vector3(0, maxf(float(r0["alt"]), 300.0), 0))
 	ac.linear_velocity = v3(r0, "vel")

@@ -2,7 +2,9 @@ extends TestCase
 ## Regression on real mouse input recorded in the game (F8). Each case replays the window
 ## around a moment the user reported (2.5 s before to 1.0 s after) - long replays drift
 ## chaotically from the recorded flight, so whole-recording metrics are too noisy to test.
-## Symptom checked: "the nose drops just before reaching the aim".
+## Symptom checked: "the nose drops just before reaching the aim". Checked against the legacy
+## law (Contrail's own, which these fixes went into); the wt-mouse-aim port's numbers are in
+## its scorecard (tests/chase_scorecard.gd).
 
 const CASES := [
 	# Quick small aim bursts: hard rudder rolled the aircraft, banked rudder moved the nose
@@ -28,7 +30,7 @@ func test_reported_moments() -> void:
 	for c: Array in CASES:
 		var path := ProjectSettings.globalize_path("res://tests/fixtures/" + c[0])
 		var t: float = c[1]
-		var s: Dictionary = await FlightReplay.score(tree, path, maxf(0.0, t - 2.5), t + 1.0)
+		var s: Dictionary = await FlightReplay.score(tree, path, maxf(0.0, t - 2.5), t + 1.0, "legacy")
 		note(FlightReplay.describe("%s@%.1f" % [c[0], t], s))
 		if not check(s.ok and s.ticks > 0, "%s@%.1f: no fine-aim data" % [c[0], t]):
 			continue

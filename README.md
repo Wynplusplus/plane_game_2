@@ -24,6 +24,7 @@ Controls (mouse + keyboard, modelled on the reference game's common setup):
 - **Shift/Ctrl** throttle (above 100 % = WEP) · **mouse wheel** flaps down/up (combat,
   take-off, landing), **F** cycles flaps
 - **left mouse** guns · **Space** secondary weapons · **right mouse** zoom
+- **N** instructor law: wt-mouse-aim port (default) / Contrail's own ("legacy")
 - **V** chase/cockpit · **M** mouse aim / direct · **1-3** aircraft · **R** restart ·
   **F3** debug · **F8** save the last 15 s of flight to `recordings/` · **Esc** release mouse
 
@@ -32,7 +33,7 @@ Controls (mouse + keyboard, modelled on the reference game's common setup):
 |---|---|
 | `addons/godot_aerodynamic_physics/` | addon v0.9.1, vendored unmodified (MIT) |
 | `aircraft/` | `Aircraft` (AeroBody3D built from an `AircraftSpec`), `LiftSurface3D`, `ParasiteDrag3D`, `PistonEngine3D`, `data/` aircraft specs |
-| `control/` | `PilotInput`, `InstructorAssist` (mouse-aim autopilot), `MouseAimRig`, `PlayerController` |
+| `control/` | `PilotInput`, `InstructorAssist` (mouse-aim instructor, port of [wt-mouse-aim](https://github.com/cosistra/wt-mouse-aim), MIT), `LegacyInstructorAssist` (Contrail's own), `MouseAimRig`, `PlayerController`, `FlightRecorder` |
 | `ui/` | HUD |
 | `world/` | test world, ground shader |
 | `scenes/` | runnable scenes |

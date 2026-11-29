@@ -1,5 +1,28 @@
 # Progress
 
+## 2026-11-29 · Instructor replaced by a port of wt-mouse-aim (user request)
+- Ported the chase law of cosistra/wt-mouse-aim v0.68 (MIT; Nuclear Option mod) to
+  `control/instructor_assist.gd`: ChaseController.Apply + ApplyEvolvedLegacy (roll-then-
+  pull, atan(omega V/g) bank with brake-only heading-rate lead, coordinating pull, fine
+  boost + leaky integrators, B2 fine-settle, AoA gates/schedule/recovery, measured
+  yaw-weakness and pitch-effectiveness, output slew). Heli/VTOL/canard paths not ported.
+  Unity/NO sign conventions kept inside the law, converted at the edges.
+- Adaptation: the rate loop plays NO's fly-by-wire; pitch is scaled like NO's protected
+  law (full stick = g*9.81/max(V, 0.75 Vc), q-reduced below corner), corner speed derived
+  from the spec (stall speed * sqrt(g_limit)); yaw authority raised to 0.8 rad/s; two of
+  the original's live-tunable gains retuned for slower prop fighters (sensitivity 3 ->
+  4.5, turn-rate gain 0.9 -> 1.8). Manual handoff as in the original's defaults (any key:
+  instructor off on all axes, 1 s hold after the last input, 0.25 s ease back in).
+- Contrail's previous law kept as `LegacyInstructorAssist`; N switches in flight.
+- Scorecard (`tests/chase_scorecard.gd`), port vs legacy: step up 0.47/0.50 s, sideways
+  0.35/0.81 s; flick bank 1.9-4.4 / 0.5-1.2 deg; 10 deg/s sweep: nose error 5.1 / 0.1 deg,
+  bank wobble 14 / 0.8 deg; climb offset 0.08 / 0.04; after-turn 0.47 / 0.17; reversal
+  slip 5.2 / 1.3; recorded-moment worst drop 3.5 / 0.0 deg. The port is a follow-point
+  law (no aim-rate feed-forward): faster on steps, but a moving aim lags and the bank
+  oscillates between its roll regimes.
+- Tests: the feel/recorded-flight targets written for the own law run against the legacy
+  law; the port has convergence/safety tests (`test_chase_law.gd`).
+
 ## 2026-11-29 · Controls modelled on a reference mouse+keyboard setup video
 - User-provided reference: a player's mouse+keyboard setup video (narration via auto
   captions, on-screen key overlay via extracted frames). Matched:

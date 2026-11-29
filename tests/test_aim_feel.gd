@@ -4,6 +4,11 @@ extends "res://tests/diag_jitter.gd"
 
 const Spit := preload("res://aircraft/data/spitfire_mk5.gd")
 
+func _init() -> void:
+	# These targets were written for Contrail's own law (now "legacy", switchable with N);
+	# the wt-mouse-aim port has its own tests in test_chase_law.gd.
+	law = "legacy"
+
 func _metric(line: String, key: String) -> float:
 	var i := line.find(key)
 	return float(line.substr(i + key.length()).split(" ")[0])

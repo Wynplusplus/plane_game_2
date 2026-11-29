@@ -50,7 +50,7 @@ func score(up_dps: float, side_dps: float, dur: float, speed: float) -> String:
 				at_half = e.length()
 			if absf(t - 1.0) < 0.005:
 				at_one = e.length()
-			var elev := ac.instructor().control_command.x
+			var elev: float = ac.instructor().control_command.x
 			max_elev_swing = maxf(max_elev_swing, absf(elev - last_elev))
 			last_elev = elev
 	cleanup()

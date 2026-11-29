@@ -57,7 +57,7 @@ static func make() -> AircraftSpec:
 
 	s.g_limit = 8.0
 	s.negative_g_limit = 4.0
-	s.max_rates = Vector3(1.2, 0.4, 2.8)
+	s.max_rates = Vector3(1.2, 0.8, 2.8)
 	s.alpha_limit_deg = 12.0
 	s.tuned_airspeed = 130.0
 

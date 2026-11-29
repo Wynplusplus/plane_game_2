@@ -21,6 +21,9 @@ var flaps: float = 0.0
 var stick := Vector2.ZERO
 var flap_step: int = 0
 var keys_active: bool = false
+## Seconds the instructor stays off after the last flight-key input (original: ManualHandoffTime).
+const MANUAL_HOLD := 1.0
+var _manual_hold: float = 0.0
 
 func attach(new_aircraft: Aircraft, new_rig: MouseAimRig) -> void:
 	aircraft = new_aircraft
@@ -52,6 +55,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		stick = Vector2.ZERO
 		if aircraft:
 			rig.reset_to(-aircraft.global_basis.z)
+	elif event.is_action_pressed("instructor_law") and aircraft:
+		var laws: Array = Aircraft.LAWS
+		aircraft.set_law(laws[(laws.find(aircraft.law) + 1) % laws.size()])
 	elif event.is_action_pressed("camera_next"):
 		rig.cockpit = not rig.cockpit
 	elif event.is_action_pressed("flaps_down"):
@@ -75,10 +81,18 @@ func _physics_process(delta: float) -> void:
 	var key_roll := Input.get_axis("roll_right", "roll_left")
 	var key_yaw := Input.get_axis("yaw_right", "yaw_left")
 	var any_key := key_pitch != 0.0 or key_roll != 0.0 or key_yaw != 0.0
-	if mouse_aim and keys_active and not any_key:
-		# Keys released: the aim continues from where the nose points now.
+	# Manual handoff (wt-mouse-aim's global "my controls / your controls"): any flight key
+	# switches the instructor off on every axis; it stays off until MANUAL_HOLD after the last
+	# key input (a quick stir doesn't let it grab back between nudges), then the aim continues
+	# from where the nose points and the instructor eases back in.
+	if any_key:
+		_manual_hold = MANUAL_HOLD
+	else:
+		_manual_hold = maxf(0.0, _manual_hold - delta)
+	var manual := mouse_aim and (any_key or _manual_hold > 0.0)
+	if keys_active and not manual:
 		rig.reset_to(-aircraft.global_basis.z)
-	keys_active = mouse_aim and any_key
+	keys_active = manual
 	rig.keys_free_look = keys_active
 	p.mouse_aim = mouse_aim
 	p.aim_active = not keys_active
