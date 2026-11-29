@@ -67,5 +67,11 @@ func _ready() -> void:
 	blocks.multimesh = mm
 	add_child(blocks)
 
+func _enter_tree() -> void:
+	if get_node_or_null("Projectiles") == null:
+		var proj := ProjectileSystem.new()
+		proj.name = "Projectiles"
+		add_child(proj)
+
 func ground_height(_pos: Vector3) -> float:
 	return 0.0

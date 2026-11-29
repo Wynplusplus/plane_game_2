@@ -68,6 +68,13 @@ static func make() -> AircraftSpec:
 	s.prop_blades = 3
 	s.paint = Color(0.46, 0.5, 0.52)
 
+	# Armament (A): 1x MG 151/20 engine cannon (200 rounds), 2x MG 17 cowling (500 rpg).
+	s.guns = [
+		["mg151_20", Vector3(0, 0.0, -2.9), 200],
+		["mg17", Vector3(-0.22, 0.45, -1.8), 500], ["mg17", Vector3(0.22, 0.45, -1.8), 500],
+	]
+	s.convergence = 300.0
+
 	s.ref_top_speed_kmh = 635.0     # A: ~635 km/h
 	s.ref_top_speed_alt_m = 6200.0  # A
 	s.ref_climb_ms = 19.0           # C: commonly quoted ~19-20 m/s initial. TODO-verify

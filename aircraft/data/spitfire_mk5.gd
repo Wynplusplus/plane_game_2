@@ -70,6 +70,15 @@ static func make() -> AircraftSpec:
 	s.prop_blades = 3
 	s.paint = Color(0.40, 0.44, 0.33)
 
+	# Armament (A): 2x Hispano Mk II 20 mm (60-round drums), 4x Browning .303 (350 rpg).
+	# Gun positions in the wings (C).
+	s.guns = [
+		["hispano_20", Vector3(-1.75, -0.4, -0.3), 60], ["hispano_20", Vector3(1.75, -0.4, -0.3), 60],
+		["browning_303", Vector3(-2.6, -0.35, -0.3), 350], ["browning_303", Vector3(2.6, -0.35, -0.3), 350],
+		["browning_303", Vector3(-3.0, -0.33, -0.3), 350], ["browning_303", Vector3(3.0, -0.33, -0.3), 350],
+	]
+	s.convergence = 300.0
+
 	s.ref_top_speed_kmh = 594.0     # A: 369-371 mph
 	s.ref_top_speed_alt_m = 5940.0  # A: 19,500 ft
 	s.ref_climb_ms = 13.5           # A: ~2,665 ft/min

@@ -1,6 +1,7 @@
 extends Node
 ## Free flight test: one aircraft in the air over flat ground.
-## 1-3 pick the aircraft, R resets, M toggles mouse aim / direct, V toggles camera, F3 debug.
+## 1-3 pick the aircraft, R resets (repaired, rearmed), T spawns a target drone 600 m
+## ahead, M toggles mouse aim / direct, V toggles camera, F3 debug.
 
 const SPAWN_ALT := 1500.0
 const SPAWN_SPEED := 110.0
@@ -12,6 +13,7 @@ var controller: PlayerController
 var hud: Hud
 var spec: AircraftSpec
 var recorder: FlightRecorder
+var targets: Array[Aircraft] = []
 
 const AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d"]
 
@@ -40,13 +42,17 @@ func _ready() -> void:
 	recorder.rig = rig
 	add_child(recorder)
 	_spawn()
+	var proj := world.get_node("Projectiles") as ProjectileSystem
+	proj.hit.connect(func(target, attacker, _at): if attacker == aircraft and target is Aircraft: hud.show_hit())
 
 func _spawn() -> void:
 	if aircraft and is_instance_valid(aircraft):
 		aircraft.queue_free()
 	aircraft = Aircraft.create(spec)
+	aircraft.name = "player"
 	aircraft.ground_height_func = world.ground_height
-	aircraft.body_entered.connect(_on_hit)
+	aircraft.shot_down.connect(_on_player_down)
+	aircraft.crashed_into_ground.connect(_on_player_crash)
 	world.add_child(aircraft)
 	aircraft.start_in_air(Vector3(0, SPAWN_ALT, 0), Vector3.FORWARD, SPAWN_SPEED)
 	aircraft.reset_physics_interpolation()
@@ -55,11 +61,31 @@ func _spawn() -> void:
 	hud.aircraft = aircraft
 	hud.message = ""
 
-func _on_hit(_body: Node) -> void:
-	if aircraft.linear_velocity.length() > 15.0 and hud.message == "":
-		hud.message = "Crashed at %d km/h - R to restart" % roundi(aircraft.linear_velocity.length() * 3.6)
-		aircraft.pilot.throttle = 0.0
-		controller.throttle = 0.0
+func _on_player_down(_a: Aircraft, _attacker: Node, cause: String) -> void:
+	if hud.message == "":
+		hud.message = "Shot down (%s) - R to restart" % cause
+
+func _on_player_crash(_a: Aircraft, speed: float) -> void:
+	hud.message = "Crashed at %d km/h - R to restart" % roundi(speed * 3.6)
+	controller.throttle = 0.0
+
+func _spawn_target(distance := 600.0) -> void:
+	var t := Aircraft.create(load_spec(AIRCRAFT[(AIRCRAFT.find(spec.id) + 1) % AIRCRAFT.size()]))
+	t.name = "target_%d" % targets.size()
+	t.team = 1
+	t.ground_height_func = world.ground_height
+	world.add_child(t)
+	var fwd := -aircraft.global_basis.z
+	fwd = Vector3(fwd.x, 0, fwd.z).normalized()
+	t.start_in_air(aircraft.global_position + fwd * distance, fwd, 100.0)
+	t.reset_physics_interpolation()
+	var drone := TargetDrone.new()
+	drone.aircraft = t
+	drone.base_heading = fwd
+	drone.altitude = aircraft.global_position.y
+	t.add_child(drone)
+	t.shot_down.connect(func(a, attacker, cause): if attacker == aircraft: hud.show_kill("%s destroyed (%s)" % [a.spec.display_name, cause]))
+	targets.append(t)
 
 ## --demo (after --): swings the aim around for screenshots and smoke tests.
 ## --log-aim: prints nose-vs-aim error (angle and screen pixels) once per second.
@@ -71,6 +97,17 @@ func _process(delta: float) -> void:
 		if arg.begins_with("--aim-pitch=") and Engine.get_frames_drawn() == 60:
 			var pitch := deg_to_rad(float(arg.trim_prefix("--aim-pitch=")))
 			rig.reset_to(Vector3(0, sin(pitch), -cos(pitch)))
+	# --gunnery-demo: spawns a target, aims at it and fires (screenshots / smoke tests).
+	if "--gunnery-demo" in args and is_instance_valid(aircraft):
+		var frame := Engine.get_frames_drawn()
+		if frame == 20:
+			_spawn_target(280.0)
+		if not targets.is_empty() and is_instance_valid(targets[0]):
+			var tg: Aircraft = targets[0]
+			var to: Vector3 = tg.global_position - aircraft.global_position
+			var lead := Weapons.lead_point(aircraft.global_position, aircraft.linear_velocity, tg.global_position, tg.linear_velocity, aircraft.weapons.main_muzzle_velocity())
+			rig.reset_to((lead - aircraft.global_position).normalized())
+			controller.demo_fire = frame > 150 and frame < 330 and to.length() < 450.0
 	if "--autosave" in args and Engine.get_frames_drawn() == 420:
 		print("flight recording saved: ", recorder.save())
 	if "--log-aim" in args and Engine.get_frames_drawn() % 60 == 0 and is_instance_valid(aircraft):
@@ -86,6 +123,8 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reset_flight"):
 		_spawn()
+	elif event.is_action_pressed("spawn_target"):
+		_spawn_target()
 	elif event.is_action_pressed("save_recording"):
 		var path := recorder.save()
 		print("flight recording saved: ", path)

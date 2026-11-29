@@ -21,6 +21,8 @@ var flaps: float = 0.0
 var stick := Vector2.ZERO
 var flap_step: int = 0
 var keys_active: bool = false
+## Scripted fire (demo / tests).
+var demo_fire: bool = false
 ## Seconds the instructor stays off after the last flight-key input (original: ManualHandoffTime).
 const MANUAL_HOLD := 1.0
 var _manual_hold: float = 0.0
@@ -107,5 +109,5 @@ func _physics_process(delta: float) -> void:
 	p.yaw = key_yaw
 	p.throttle = throttle
 	p.flaps = flaps
-	p.fire_primary = Input.is_action_pressed("fire_primary")
+	p.fire_primary = Input.is_action_pressed("fire_primary") or demo_fire
 	p.fire_secondary = Input.is_action_pressed("fire_secondary")

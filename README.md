@@ -5,7 +5,7 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **M2** – three flyable aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public
+Status: **M3** (guns, ballistics, damage) on top of **M2** – three flyable aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public
 top-speed figures, with a mouse-aim instructor over a flat test world. See `docs/plan.md` for the milestones.
 
 ## Run
@@ -25,7 +25,7 @@ Controls (mouse + keyboard, modelled on the reference game's common setup):
   take-off, landing), **F** cycles flaps
 - **left mouse** guns · **Space** secondary weapons · **right mouse** zoom
 - **N** instructor law: wt-mouse-aim port (default) / Contrail's own ("legacy")
-- **V** chase/cockpit · **M** mouse aim / direct · **1-3** aircraft · **R** restart ·
+- **V** chase/cockpit · **M** mouse aim / direct · **1-3** aircraft · **T** target drone · **R** restart ·
   **F3** debug · **F8** save the last 15 s of flight to `recordings/` · **Esc** release mouse
 
 ## Layout

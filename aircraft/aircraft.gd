@@ -16,6 +16,16 @@ var fuselage_drag: ParasiteDrag3D
 var surfaces: Dictionary = {}
 var visual: Node3D
 var _prop_visual: Node3D
+var weapons: Weapons
+var damage: DamageModel
+## Set when the aircraft is shot down (or crashes): pilot input is ignored from then on.
+var destroyed: bool = false
+var crashed: bool = false
+var _pre_contact_velocity := Vector3.ZERO
+
+## Destroyed (shot down) and crashed (hit the ground) notifications for the game rules.
+signal shot_down(aircraft: Aircraft, attacker: Node, cause: String)
+signal crashed_into_ground(aircraft: Aircraft, speed: float)
 
 ## Ground height under the aircraft, provided by the world (flat 0 until terrain exists).
 var ground_height_func: Callable = func(_pos: Vector3) -> float: return 0.0
@@ -58,8 +68,48 @@ func start_in_air(pos: Vector3, heading_dir: Vector3, speed: float) -> void:
 	uncommitted_last_linear_velocity = linear_velocity
 	g_load = 1.0
 
+func can_fight() -> bool:
+	return not destroyed and not crashed
+
+## Projectile-system hook.
+func on_bullet_hit(shape_index: int, preset: Dictionary, impact_speed: float, attacker: Node, _at: Vector3) -> void:
+	if crashed:
+		return
+	damage.apply_hit(shape_index, preset, impact_speed, attacker)
+
+## Called by the damage model when the aircraft is shot down.
+func on_destroyed(cause: String) -> void:
+	destroyed = true
+	damage.show_destroyed_smoke()
+	shot_down.emit(self, damage.last_attacker, cause)
+
+func _on_body_entered(body: Node) -> void:
+	if crashed or not (body is StaticBody3D):
+		return
+	# The contact arrives after the collision was resolved: judge it by the velocity of the
+	# tick before.
+	var speed := maxf(linear_velocity.length(), _pre_contact_velocity.length())
+	# Touching down gently is handled by the landing rules (M5); anything harder is a crash.
+	if speed > 25.0 or destroyed or absf(rad_to_deg(bank_angle)) > 30.0:
+		crashed = true
+		if not destroyed:
+			damage.mark_destroyed("crashed")
+		Effects.spawn_explosion(get_parent(), global_position, 1.6)
+		visual.visible = false
+		freeze = true
+		crashed_into_ground.emit(self, speed)
+
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	_pre_contact_velocity = linear_velocity
+	if destroyed:
+		# Nobody is flying it any more.
+		pilot.mouse_aim = false
+		pilot.pitch = 0.0
+		pilot.roll = 0.0
+		pilot.yaw = 0.0
+		pilot.throttle = 0.0
+		pilot.fire_primary = false
 	var assist = instructor()
 	assist.instructor_enabled = pilot.mouse_aim
 	assist.aim_direction = pilot.aim_dir
@@ -83,6 +133,7 @@ func _physics_process(delta: float) -> void:
 
 func _build() -> void:
 	name = spec.id
+	add_to_group("aircraft")
 	mass = spec.mass
 	inertia = spec.inertia()
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
@@ -117,8 +168,17 @@ func _build() -> void:
 	engine.torque_factor = spec.prop_torque_factor
 	add_child(engine)
 
+	damage = DamageModel.new()
+	damage.name = "Damage"
+	damage.setup(self)
+	add_child(damage)
 	_build_collision()
 	_build_visual()
+	weapons = Weapons.new()
+	weapons.name = "Weapons"
+	weapons.setup(self, spec)
+	add_child(weapons)
+	body_entered.connect(_on_body_entered)
 
 func _make_control_config() -> AeroControlConfig:
 	var config := AeroControlConfig.new()
@@ -222,21 +282,34 @@ func _build_surfaces() -> void:
 	fin.control_axes = {"yaw": deg_to_rad(spec.rudder_alpha_deg)}
 	add_child(fin)
 
+## Hit zones: one collision shape per damageable part (also used for ground contact).
+## The shape index order is registered with the damage model.
 func _build_collision() -> void:
-	var fus := CollisionShape3D.new()
-	fus.name = "FuselageShape"
+	var r := spec.fuselage_radius
+	var hr := r * spec.fuselage_height_ratio
+	var tail_z := maxf(spec.htail_z, spec.vtail_z) + 0.9
+	_zone("engine", Vector3(2.0 * r, 2.0 * hr, 1.8), Vector3(0, 0, spec.engine_z + 0.6))
+	_zone("fuel", Vector3(2.0 * r, 2.0 * hr, maxf(0.6, spec.canopy_z - 0.45 - (spec.engine_z + 1.5))), Vector3(0, 0, (spec.engine_z + 1.5 + spec.canopy_z - 0.45) * 0.5))
+	_zone("pilot", Vector3(0.6, 0.8, 0.9), Vector3(0, 0.45, spec.canopy_z))
+	var rear_start := spec.canopy_z + 0.45
+	_zone("fuselage", Vector3(2.0 * r * 0.85, 2.0 * hr * 0.9, tail_z - rear_start), Vector3(0, 0.1, (rear_start + tail_z) * 0.5))
+	for part: String in ["wing_l_in", "wing_l_out", "wing_r_in", "wing_r_out"]:
+		var s: LiftSurface3D = surfaces[part]
+		_zone(part, Vector3(s.wing_config.span, 0.3, s.wing_config.chord), s.position)
+	var h_chord := spec.htail_area / spec.htail_span
+	_zone("htail", Vector3(spec.htail_span, 0.15, h_chord), Vector3(0, spec.htail_y, spec.htail_z))
+	var v_chord := spec.vtail_area / spec.vtail_height
+	_zone("vtail", Vector3(0.15, spec.vtail_height, v_chord), Vector3(0, spec.vtail_y, spec.vtail_z))
+
+func _zone(part: String, size: Vector3, pos: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	shape.name = "Hit_" + part
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.0, 1.4, spec.length)
-	fus.shape = box
-	fus.position = Vector3(0, 0, (spec.htail_z + spec.engine_z) * 0.5)
-	add_child(fus)
-	var wing := CollisionShape3D.new()
-	wing.name = "WingShape"
-	var wbox := BoxShape3D.new()
-	wbox.size = Vector3(spec.wingspan, 0.3, spec.mean_chord())
-	wing.shape = wbox
-	wing.position = Vector3(0, spec.wing_y, spec.wing_ac_z)
-	add_child(wing)
+	box.size = size
+	shape.shape = box
+	shape.position = pos
+	add_child(shape)
+	damage.register_shape(part, pos)
 
 func _build_visual() -> void:
 	visual = ModelBuilder.build(spec)

@@ -69,6 +69,14 @@ static func make() -> AircraftSpec:
 	s.prop_blades = 4
 	s.paint = Color(0.62, 0.64, 0.66)
 
+	# Armament (A): 6x M2 .50 in the wings, 400 rounds inboard, 270 middle and outboard.
+	s.guns = [
+		["m2_50", Vector3(-2.0, -0.45, -0.2), 400], ["m2_50", Vector3(2.0, -0.45, -0.2), 400],
+		["m2_50", Vector3(-2.3, -0.43, -0.2), 270], ["m2_50", Vector3(2.3, -0.43, -0.2), 270],
+		["m2_50", Vector3(-2.6, -0.41, -0.2), 270], ["m2_50", Vector3(2.6, -0.41, -0.2), 270],
+	]
+	s.convergence = 300.0
+
 	s.ref_top_speed_kmh = 703.0     # A: 437 mph
 	s.ref_top_speed_alt_m = 7620.0  # A: 25,000 ft
 	s.ref_top_speed_throttle = 1.1   # A: 67 in Hg WEP

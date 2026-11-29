@@ -92,6 +92,12 @@ extends Resource
 @export var alpha_limit_deg: float = 13.0
 @export var tuned_airspeed: float = 110.0
 
+@export_group("Weapons")
+## Guns: [preset id (Guns.PRESETS), local position, rounds].
+@export var guns: Array = []
+## Convergence / harmonisation distance of the guns (m).
+@export var convergence: float = 300.0
+
 @export_group("Look")
 ## Tip chord / root chord of the wing (visual only; the physics uses the mean chord).
 @export var wing_taper: float = 0.5

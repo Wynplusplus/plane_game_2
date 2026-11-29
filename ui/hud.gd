@@ -12,9 +12,23 @@ var aircraft: Aircraft
 var rig: MouseAimRig
 var controller: PlayerController
 var show_debug: bool = false
+var _hit_until: int = 0
+var _kill_text: String = ""
+var _kill_until: int = 0
+const MARKER_RANGE := 2500.0
+const COL_ENEMY := Color(1.0, 0.35, 0.3, 0.95)
+const COL_FRIEND := Color(0.45, 0.75, 1.0, 0.95)
 var message: String = ""
 var _flash_text: String = ""
 var _flash_until: int = 0
+
+## Hit confirmation near the crosshair (player's rounds hit something).
+func show_hit() -> void:
+	_hit_until = Time.get_ticks_msec() + 250
+
+func show_kill(text: String) -> void:
+	_kill_text = text
+	_kill_until = Time.get_ticks_msec() + 3500
 
 ## Shows a short notice for two seconds.
 func flash(text: String) -> void:
@@ -61,6 +75,14 @@ func _draw() -> void:
 			draw_line(fpm - Vector2(5, 0), fpm - Vector2(14, 0), COL_NOSE, 1.5)
 			draw_line(fpm - Vector2(0, 5), fpm - Vector2(0, 11), COL_NOSE, 1.5)
 
+	_draw_markers(t.origin)
+	if Time.get_ticks_msec() < _hit_until and nose != null:
+		for a: float in [0.785, 2.356, 3.927, 5.498]:
+			var d := Vector2(cos(a), sin(a))
+			draw_line(nose + d * 12.0, nose + d * 20.0, COL_WARN, 2.5)
+	if Time.get_ticks_msec() < _kill_until:
+		_text(Vector2(size.x * 0.5 - 110, size.y * 0.24), _kill_text, COL_WARN, 22)
+
 	var thr := aircraft.pilot.throttle
 	var thr_text := "WEP" if thr > 1.0 else "%d%%" % roundi(thr * 100.0)
 	var lines := [
@@ -78,6 +100,14 @@ func _draw() -> void:
 	lines.append("MODE %s" % mode)
 	if controller.mouse_aim:
 		lines.append("LAW  %s" % ("wt-mouse-aim" if aircraft.law == "chase" else "legacy"))
+	var cn := aircraft.weapons.total_ammo("cannon")
+	var mg := aircraft.weapons.total_ammo("mg")
+	var ammo := ""
+	if cn.y > 0:
+		ammo += "CNN %d  " % cn.x
+	if mg.y > 0:
+		ammo += "MG %d" % mg.x
+	lines.append(ammo)
 	var y := 40.0
 	for line: String in lines:
 		_text(Vector2(24, y), line, COL, 18)
@@ -93,10 +123,52 @@ func _draw() -> void:
 		draw_circle(c + controller.stick * 50.0, 4.0, COL)
 	if message != "":
 		_text(Vector2(size.x * 0.5 - 160, size.y * 0.3), message, COL_WARN, 26)
+	_draw_damage(Vector2(70, size.y - 170))
 	if show_debug:
 		_draw_debug()
 	if Time.get_ticks_msec() < _flash_until:
 		_text(Vector2(size.x * 0.5 - 90, 60), _flash_text, COL, 20)
+
+## Markers over other aircraft within range: name and distance (team colours from M5).
+func _draw_markers(own: Vector3) -> void:
+	for other in get_tree().get_nodes_in_group("aircraft"):
+		if other == aircraft or not is_instance_valid(other) or other.crashed:
+			continue
+		var at: Vector3 = other.get_global_transform_interpolated().origin
+		var dist := own.distance_to(at)
+		if dist > MARKER_RANGE:
+			continue
+		var p = _project(at + Vector3(0, 3, 0))
+		if p == null:
+			continue
+		var col := COL_FRIEND if other.team == aircraft.team else COL_ENEMY
+		if other.destroyed:
+			col = Color(0.6, 0.6, 0.6, 0.8)
+		draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), col, false, 1.5)
+		_text(p + Vector2(-30, -12), "%s %.1f km" % [other.spec.display_name, dist / 1000.0], col, 13)
+
+## Top-view damage schematic: green -> yellow -> red, black = lost.
+func _draw_damage(c: Vector2) -> void:
+	var d: DamageModel = aircraft.damage
+	var boxes := {
+		"engine": Rect2(-6, -60, 12, 18), "fuel": Rect2(-6, -42, 12, 14), "pilot": Rect2(-6, -28, 12, 12),
+		"fuselage": Rect2(-5, -16, 10, 52), "wing_l_in": Rect2(-34, -36, 28, 16), "wing_l_out": Rect2(-62, -36, 28, 14),
+		"wing_r_in": Rect2(6, -36, 28, 16), "wing_r_out": Rect2(34, -36, 28, 14), "htail": Rect2(-20, 30, 40, 8),
+		"vtail": Rect2(-2, 24, 4, 16),
+	}
+	for part: String in boxes:
+		var f := d.fraction(part)
+		var col := Color(0.3, 0.9, 0.35, 0.5).lerp(Color(1.0, 0.85, 0.2, 0.7), clampf((1.0 - f) * 2.0, 0.0, 1.0))
+		if f < 0.5:
+			col = Color(1.0, 0.85, 0.2, 0.7).lerp(Color(1.0, 0.2, 0.15, 0.85), clampf((0.5 - f) * 2.0, 0.0, 1.0))
+		if f <= 0.0:
+			col = Color(0.05, 0.05, 0.05, 0.9)
+		var r: Rect2 = boxes[part]
+		draw_rect(Rect2(c + r.position, r.size), col, true)
+	if d.on_fire:
+		_text(c + Vector2(-30, 62), "FIRE", COL_WARN, 16)
+	elif d.oil_leak:
+		_text(c + Vector2(-34, 62), "OIL LEAK", COL_WARN, 14)
 
 func _draw_debug() -> void:
 	var ac := aircraft

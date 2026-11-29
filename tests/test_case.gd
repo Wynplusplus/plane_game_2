@@ -27,6 +27,9 @@ func make_world() -> Node3D:
 	shape.shape = WorldBoundaryShape3D.new()
 	ground.add_child(shape)
 	world.add_child(ground)
+	var proj := ProjectileSystem.new()
+	proj.name = "Projectiles"
+	world.add_child(proj)
 	tree.root.add_child(world)
 	return world
 

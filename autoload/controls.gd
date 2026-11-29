@@ -17,6 +17,7 @@ const KEYS := {
 	"control_mode": [KEY_M],
 	"instructor_law": [KEY_N],
 	"reset_flight": [KEY_R],
+	"spawn_target": [KEY_T],
 	"toggle_debug": [KEY_F3],
 	"save_recording": [KEY_F8],
 	"fire_secondary": [KEY_SPACE],

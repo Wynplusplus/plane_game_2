@@ -1,5 +1,23 @@
 # Progress
 
+## 2026-11-29 · M3 weapons & damage
+- `combat/guns.gd`: gun/ammo presets (Hispano 20 mm, Browning .303, MG 151/20, MG 17, M2 .50)
+  from public figures; historical armament and ammunition in the aircraft data.
+- `ProjectileSystem` (one per world): gravity + quadratic drag scaled with density, a ray per
+  tick against aircraft hit zones and ground, MultiMesh tracers. M2 .50 at 500 m: 0.66 s,
+  673 m/s, 1.96 m drop.
+- `Weapons`: rate of fire, ammo, convergence + harmonisation at 300 m (rounds cross the sight
+  line within 0.3 m), muzzle flashes, `lead_point()` for bots/demos.
+- Hit zones: one collision shape per part (engine, fuel, pilot, fuselage, 4 wing sections,
+  tailplane, fin). `DamageModel`: per-part hp acting on the flight model (lift loss/drag,
+  section loss, jammed controls, engine power loss, oil leak -> overheating, fire that burns
+  and spreads, seizure); destroyed by pilot kill, wing/tail loss, fuselage burn-through or
+  fuel explosion, kill credit to the last attacker. Crashes judged on pre-contact velocity.
+- HUD: ammo (CNN/MG), damage schematic, hit marker, kill message, markers over aircraft
+  within 2.5 km (team colours). Test flight: T spawns a weaving target drone; R repairs.
+- Tests: ballistics, convergence, hit-zone mapping, shoot-down with kill credit, damage
+  effects (lost wing rolls, dead engine, dead pilot), crash detection (37 total).
+
 ## 2026-11-29 · Instructor replaced by a port of wt-mouse-aim (user request)
 - Ported the chase law of cosistra/wt-mouse-aim v0.68 (MIT; Nuclear Option mod) to
   `control/instructor_assist.gd`: ChaseController.Apply + ApplyEvolvedLegacy (roll-then-
