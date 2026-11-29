@@ -1,0 +1,44 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="Contrail"
+config/description="Realistic WWII air combat."
+run/main_scene="res://scenes/test_flight.tscn"
+config/features=PackedStringArray("4.7")
+
+[autoload]
+
+AeroUnits="*res://addons/godot_aerodynamic_physics/core/singletons/aero_units.gd"
+Controls="*res://autoload/controls.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_aerodynamic_physics/plugin.cfg")
+
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="aircraft"
+3d_physics/layer_15="Atmosphere Areas"
+
+[physics]
+
+common/physics_ticks_per_second=120
+common/physics_interpolation=true
+common/max_physics_steps_per_frame=12
+aerodynamics/substeps=1
+aerodynamics/atmosphere_area_collision_layer=15
+3d/default_linear_damp=0.0
+3d/default_angular_damp=0.0
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2

@@ -1,0 +1,65 @@
+class_name MouseAimRig
+extends Node3D
+## Camera rig for mouse aim. The mouse turns an aim frame that is independent of the
+## aircraft's attitude; the camera sits behind the aircraft looking along the aim, and the
+## instructor flies the nose to it. Loops work: the aim frame pitches through the vertical
+## and re-levels itself afterwards. Hold free look to look around without moving the aim.
+
+@export var sensitivity: float = 0.0022
+@export var distance: float = 15.0
+@export var height: float = 3.2
+@export var relevel_rate: float = 1.5
+
+var target: Aircraft
+var camera: Camera3D
+var aim_basis := Basis()
+var look_offset := Vector2.ZERO
+var free_look: bool = false
+var cockpit: bool = false
+
+func _ready() -> void:
+	camera = Camera3D.new()
+	camera.fov = 70.0
+	camera.near = 0.2
+	camera.far = 40000.0
+	add_child(camera)
+	camera.current = true
+
+func reset_to(direction: Vector3) -> void:
+	aim_basis = Basis.looking_at(direction.normalized(), Vector3.UP)
+	look_offset = Vector2.ZERO
+
+func aim_direction() -> Vector3:
+	return -aim_basis.z
+
+func apply_mouse(relative: Vector2) -> void:
+	if free_look:
+		look_offset -= relative * sensitivity
+		look_offset.y = clampf(look_offset.y, -1.4, 1.4)
+		return
+	aim_basis = Basis(Vector3.UP, -relative.x * sensitivity) * aim_basis
+	aim_basis = (aim_basis * Basis(Vector3.RIGHT, -relative.y * sensitivity)).orthonormalized()
+
+func _process(delta: float) -> void:
+	free_look = Input.is_action_pressed("free_look")
+	if not free_look:
+		look_offset = look_offset.lerp(Vector2.ZERO, minf(1.0, delta * 6.0))
+	_relevel(delta)
+	if target == null or not is_instance_valid(target):
+		return
+	var t := target.get_global_transform_interpolated()
+	var view := aim_basis * Basis(Vector3.UP, look_offset.x) * Basis(Vector3.RIGHT, look_offset.y)
+	if cockpit:
+		camera.global_transform = Transform3D(view, t.origin + t.basis * Vector3(0, 0.75, 0.3))
+	else:
+		camera.global_transform = Transform3D(view, t.origin + view * Vector3(0, height, distance))
+
+## Rolls the aim frame back to world-up after it has gone over the top, so the horizon
+## ends up level again (unless the aim is near vertical, where "up" is undefined).
+func _relevel(delta: float) -> void:
+	var fwd := -aim_basis.z
+	if absf(fwd.y) > 0.95:
+		return
+	var wanted_up := (Vector3.UP - fwd * fwd.dot(Vector3.UP)).normalized()
+	var angle := aim_basis.y.signed_angle_to(wanted_up, fwd)
+	aim_basis = (Basis(fwd, angle * minf(1.0, relevel_rate * delta)) * aim_basis).orthonormalized()
