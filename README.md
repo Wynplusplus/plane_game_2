@@ -5,20 +5,21 @@ A realistic-battles style WWII air combat game in Godot 4, built on the
 Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
 performance data.
 
-Status: **M1** – one flyable aircraft (Spitfire Mk Vb) with a mouse-aim instructor over a flat
-test world. See `docs/plan.md` for the milestones.
+Status: **M2** – three flyable aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public
+top-speed figures, with a mouse-aim instructor over a flat test world. See `docs/plan.md` for the milestones.
 
 ## Run
 ```sh
 flatpak run org.godotengine.Godot --path .            # free flight
 flatpak run org.godotengine.Godot --path . -e         # editor
 tools/test.sh [filter]                                # headless tests
+flatpak run org.godotengine.Godot --headless --path . --fixed-fps 120 -s res://tools/perf_report.gd
 ```
 
 Controls: mouse = aim (the instructor flies there) · W/S, A/D, Q/E = pitch/roll/yaw override
 (direct control in direct mode) · Shift/Ctrl = throttle (above 100 % = WEP) · F/G = flaps
 down/up · C (hold) = free look · V = chase/cockpit camera · M = mouse aim / direct ·
-R = restart · F3 = debug · Esc = release mouse.
+1-3 = aircraft · R = restart · F3 = debug · Esc = release mouse.
 
 ## Layout
 | Path | What |

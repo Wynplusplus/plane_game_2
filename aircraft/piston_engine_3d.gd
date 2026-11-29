@@ -5,8 +5,8 @@ extends AeroInfluencer3D
 ## Power comes from (altitude, hp) tables for military and emergency power. Above the
 ## last table point the engine is past its full-throttle height and power falls with air
 ## density (Gagg-Ferrar: P/P1 = 1.132*sigma - 0.132, sigma relative to that point).
-## Thrust = eta * P * (1 - exp(-V/Vs)) / V, which tends to eta*P/V at speed and to a
-## finite static thrust eta*P/Vs at standstill.
+## Thrust = eta * P / sqrt(V^2 + Vs^2): eta*P/V at speed, a finite static thrust eta*P/Vs
+## at standstill, and an effective efficiency of ~0.9*eta at typical climb speeds.
 
 const HP_TO_W := 745.7
 const IDLE_FRACTION := 0.05
@@ -14,10 +14,18 @@ const IDLE_FRACTION := 0.05
 @export var power_mil: PackedVector2Array
 @export var power_wep: PackedVector2Array
 @export var efficiency: float = 0.82
-@export var static_speed: float = 55.0
+@export var static_speed: float = 40.0
 @export var torque_factor: float = 0.0
 ## Propeller speed in rad/s, only used for the reaction torque and visuals.
 @export var prop_omega: float = 140.0
+
+## Coolant temperature model (simplified, C): settles toward a target set by power, WEP
+## and airspeed (cooling) with a time constant; above the limit the engine takes damage,
+## which reduces power and finally seizes it.
+@export var temp_limit: float = 120.0
+@export var temp_time_constant: float = 40.0
+var temperature: float = 85.0
+var wear: float = 0.0
 
 var running: bool = true
 ## Damage multiplier on power (M3).
@@ -59,13 +67,11 @@ func _table_power(table: PackedVector2Array, alt: float) -> float:
 
 func thrust_at(power: float, forward_speed: float) -> float:
 	var v := maxf(forward_speed, 0.0)
-	if v < 0.01:
-		return efficiency * power / static_speed
-	return efficiency * power * (1.0 - exp(-v / static_speed)) / v
+	return efficiency * power / sqrt(v * v + static_speed * static_speed)
 
 func _calculate_forces(substep_delta: float = 0.0) -> PackedVector3Array:
 	var force_and_torque: PackedVector3Array = super._calculate_forces(substep_delta)
-	throttle = get_control_command("throttle")
+	throttle = get_control_command("throttle") + 0.1 * get_control_command("boost")
 	power_w = 0.0
 	if running:
 		power_w = power_hp(altitude, throttle) * HP_TO_W * power_scale
@@ -79,6 +85,27 @@ func _calculate_forces(substep_delta: float = 0.0) -> PackedVector3Array:
 	force_and_torque[0] += _current_force
 	force_and_torque[1] += _current_torque
 	return force_and_torque
+
+func temperature_target(power_fraction: float, boost: float, ias_kmh: float, alt: float) -> float:
+	var ambient := 15.0 - 6.5 * minf(alt, 11000.0) / 1000.0
+	var cooling := 15.0 * clampf((ias_kmh - 300.0) / 200.0, -1.0, 1.0)
+	return 70.0 + 40.0 * power_fraction * power_fraction + 22.0 * boost - cooling + 0.3 * (ambient - 15.0)
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if Engine.is_editor_hint() or aero_body == null:
+		return
+	var boost := clampf((throttle - 1.0) / 0.1, 0.0, 1.0)
+	var ias_kmh := aero_body.air_speed * sqrt(aero_body.air_density / 1.225) * 3.6
+	var target := 25.0
+	if running:
+		target = temperature_target(clampf(throttle, 0.0, 1.0), boost, ias_kmh, aero_body.altitude)
+	temperature += (target - temperature) * minf(1.0, delta / temp_time_constant)
+	if running and temperature > temp_limit:
+		wear = minf(1.0, wear + (temperature - temp_limit) * 0.002 * delta)
+		power_scale = 1.0 - 0.6 * wear
+		if wear >= 1.0:
+			running = false
 
 func is_overriding_body_sleep() -> bool:
 	return running and throttle > 0.0

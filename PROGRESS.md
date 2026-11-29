@@ -1,5 +1,23 @@
 # Progress
 
+## 2026-11-29 · M2 flight-model tuning
+- Performance harness (`tests/perf_case.gd`): specific excess power in held level flight;
+  top speed = secant root of Ps(V), best climb = max Ps over an IAS scan.
+  `tools/perf_report.gd` prints speed/climb tables, `tools/tune_drag.gd` fits fuselage_cda to
+  the reference top speed.
+- Thrust law changed to T = eta*P/sqrt(V^2 + Vs^2) (the old one lost ~25 % at climb speed).
+- WEP: the addon's control chain clamps commands to 0..1 (ease()), so WEP has its own
+  "boost" axis.
+- Engine coolant temperature with overheat wear (power loss, then seizure); HUD TEMP.
+- Aircraft: Spitfire Mk Vb, Bf 109 F-4, P-51D (keys 1-3 or `--aircraft=<id>`).
+  Top speed at reference altitude: all within 0.1 % (tuned). Best climb at 500 m vs
+  reference: Spitfire 15.7 vs 13.5 m/s (+16 %), Bf 109 15.6 vs 19.0 (-18 %, reference
+  uncertain), P-51D 14.4 vs 16.3 (-12 %). Open: power tables are estimates (TODO-verify
+  against power charts); climb is the main check once they are.
+- Procedural low-poly models (`ModelBuilder`): lofted fuselage, tapered/elliptical wings
+  and tail, canopy, spinner, 3/4-blade props.
+- Tests: 12, including top-speed (±2 %) and climb (±25 %) regression.
+
 ## 2026-11-29 · M0 setup + M1 flyable aircraft with instructor
 - Project, addon v0.9.1 vendored (pure GDScript in this release), 120 Hz physics with
   interpolation, input actions registered in code (`autoload/controls.gd`), headless test runner.

@@ -77,7 +77,7 @@ extends Resource
 @export var power_wep: PackedVector2Array = PackedVector2Array()
 @export var prop_efficiency: float = 0.82
 ## Speed (m/s) that sets the static thrust: T_static = eta * P / prop_static_speed.
-@export var prop_static_speed: float = 55.0
+@export var prop_static_speed: float = 40.0
 @export var prop_diameter: float = 3.0
 ## Fraction of the propeller's reaction torque applied to the airframe (0 = none).
 @export var prop_torque_factor: float = 0.0
@@ -92,9 +92,21 @@ extends Resource
 @export var alpha_limit_deg: float = 13.0
 @export var tuned_airspeed: float = 110.0
 
+@export_group("Look")
+## Tip chord / root chord of the wing (visual only; the physics uses the mean chord).
+@export var wing_taper: float = 0.5
+@export var elliptical_wing: bool = false
+@export var fuselage_radius: float = 0.6
+@export var fuselage_height_ratio: float = 1.2
+@export var canopy_z: float = 0.0
+@export var prop_blades: int = 3
+@export var paint: Color = Color(0.42, 0.47, 0.36)
+
 @export_group("Reference performance (public data, used by flight tests)")
 @export var ref_top_speed_kmh: float = 0.0
 @export var ref_top_speed_alt_m: float = 0.0
+## Throttle the top-speed reference was flown at (1.0 military, 1.1 WEP).
+@export var ref_top_speed_throttle: float = 1.0
 @export var ref_climb_ms: float = 0.0
 @export var ref_sources: String = ""
 

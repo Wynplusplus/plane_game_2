@@ -42,7 +42,7 @@ static func make() -> AircraftSpec:
 	s.vtail_y = 0.85
 	s.rudder_alpha_deg = 12.0   # C
 
-	s.fuselage_cda = 0.16       # T: to be tuned to the top speed in M2
+	s.fuselage_cda = 0.162      # T: tools/tune_drag.gd vs the reference top speed
 	s.mach_crit = 0.70          # C: thin elliptical wing
 	s.control_lock_ias_kmh = 620.0  # C: heavy ailerons at high speed are well documented
 
@@ -51,7 +51,7 @@ static func make() -> AircraftSpec:
 	s.power_mil = PackedVector2Array([Vector2(0, 1100), Vector2(4300, 1210)])
 	s.power_wep = PackedVector2Array([Vector2(0, 1240), Vector2(2820, 1470)])
 	s.prop_efficiency = 0.82    # C
-	s.prop_static_speed = 55.0  # C
+	s.prop_static_speed = 40.0  # C: static thrust ~eta*P/40 m/s
 	s.prop_diameter = 3.28      # A: Rotol 10 ft 9 in
 	s.prop_torque_factor = 0.0  # off until M2
 	s.engine_z = -2.6
@@ -61,6 +61,13 @@ static func make() -> AircraftSpec:
 	s.max_rates = Vector3(1.3, 0.4, 3.0)
 	s.alpha_limit_deg = 12.5    # body AoA; wing stalls ~14.5 deg incl. 2 deg incidence
 	s.tuned_airspeed = 120.0
+
+	s.elliptical_wing = true
+	s.fuselage_radius = 0.55
+	s.fuselage_height_ratio = 1.3
+	s.canopy_z = 0.6
+	s.prop_blades = 3
+	s.paint = Color(0.40, 0.44, 0.33)
 
 	s.ref_top_speed_kmh = 594.0     # A: 369-371 mph
 	s.ref_top_speed_alt_m = 5940.0  # A: 19,500 ft

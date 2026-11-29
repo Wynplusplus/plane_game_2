@@ -1,6 +1,6 @@
 extends Node
 ## Free flight test: one aircraft in the air over flat ground.
-## R resets, M toggles mouse aim / direct, V toggles camera, F3 debug.
+## 1-3 pick the aircraft, R resets, M toggles mouse aim / direct, V toggles camera, F3 debug.
 
 const SPAWN_ALT := 1500.0
 const SPAWN_SPEED := 110.0
@@ -12,8 +12,17 @@ var controller: PlayerController
 var hud: Hud
 var spec: AircraftSpec
 
+const AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d"]
+
+static func load_spec(id: String) -> AircraftSpec:
+	return load("res://aircraft/data/%s.gd" % id).make()
+
 func _ready() -> void:
-	spec = preload("res://aircraft/data/spitfire_mk5.gd").make()
+	var id: String = AIRCRAFT[0]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--aircraft="):
+			id = arg.trim_prefix("--aircraft=")
+	spec = load_spec(id)
 	world = FlatWorld.new()
 	add_child(world)
 	rig = MouseAimRig.new()
@@ -55,3 +64,8 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reset_flight"):
 		_spawn()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var index: int = event.physical_keycode - KEY_1
+		if index >= 0 and index < AIRCRAFT.size():
+			spec = load_spec(AIRCRAFT[index])
+			_spawn()

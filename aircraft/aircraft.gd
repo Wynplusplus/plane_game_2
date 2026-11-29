@@ -55,7 +55,9 @@ func _physics_process(delta: float) -> void:
 	control.set_control_input("pitch", pilot.pitch)
 	control.set_control_input("yaw", pilot.yaw)
 	control.set_control_input("roll", pilot.roll)
-	control.set_control_input("throttle", pilot.throttle)
+	# The addon's control chain clamps commands to 0..1 (ease()), so WEP travels on its own axis.
+	control.set_control_input("throttle", minf(pilot.throttle, 1.0))
+	control.set_control_input("boost", clampf((pilot.throttle - 1.0) / 0.1, 0.0, 1.0))
 	control.set_control_input("flaps", pilot.flaps)
 	var felt := (linear_acceleration - current_gravity).dot(global_basis.y) / 9.81
 	if is_finite(felt):
@@ -107,7 +109,7 @@ func _build() -> void:
 func _make_control_config() -> AeroControlConfig:
 	var config := AeroControlConfig.new()
 	var axes: Array[AeroControlConfigAxis] = []
-	for def: Array in [["pitch", -1.0, 1.0], ["yaw", -1.0, 1.0], ["roll", -1.0, 1.0], ["throttle", 0.0, 1.1], ["flaps", 0.0, 1.0]]:
+	for def: Array in [["pitch", -1.0, 1.0], ["yaw", -1.0, 1.0], ["roll", -1.0, 1.0], ["throttle", 0.0, 1.0], ["boost", 0.0, 1.0], ["flaps", 0.0, 1.0]]:
 		var axis := AeroControlConfigAxis.new(def[0], def[1], def[2])
 		axis.use_bindings = false
 		axes.append(axis)
@@ -208,81 +210,7 @@ func _build_collision() -> void:
 	wing.position = Vector3(0, spec.wing_y, spec.wing_ac_z)
 	add_child(wing)
 
-## Placeholder low-poly model from primitives (original; replaced by real models in M2).
 func _build_visual() -> void:
-	visual = Node3D.new()
-	visual.name = "Visual"
+	visual = ModelBuilder.build(spec)
 	add_child(visual)
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.45, 0.5, 0.38)
-	body_mat.roughness = 0.7
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.12, 0.12, 0.12)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.5, 0.7, 0.9, 0.6)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-
-	var nose_z := spec.engine_z - 0.4
-	var tail_z := spec.htail_z + 0.6
-	var fus := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.18
-	cyl.bottom_radius = 0.6
-	cyl.height = tail_z - nose_z
-	fus.mesh = cyl
-	fus.material_override = body_mat
-	# Cylinder axis is Y; turn it so the wide end is at the nose (-Z).
-	fus.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, (nose_z + tail_z) * 0.5))
-	visual.add_child(fus)
-
-	var chord := spec.mean_chord()
-	for side: float in [-1.0, 1.0]:
-		var w := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(spec.wingspan * 0.5, 0.14, chord)
-		w.mesh = box
-		w.material_override = body_mat
-		var dih := deg_to_rad(spec.wing_dihedral_deg)
-		var x := side * spec.wingspan * 0.25
-		w.transform = Transform3D(Basis(Vector3.BACK, side * dih), Vector3(x, spec.wing_y + absf(x) * tan(dih), spec.wing_ac_z + chord * 0.25))
-		visual.add_child(w)
-
-	var ht := MeshInstance3D.new()
-	var htb := BoxMesh.new()
-	htb.size = Vector3(spec.htail_span, 0.08, spec.htail_area / spec.htail_span)
-	ht.mesh = htb
-	ht.material_override = body_mat
-	ht.position = Vector3(0, spec.htail_y, spec.htail_z)
-	visual.add_child(ht)
-
-	var vt := MeshInstance3D.new()
-	var vtb := BoxMesh.new()
-	vtb.size = Vector3(0.08, spec.vtail_height, spec.vtail_area / spec.vtail_height)
-	vt.mesh = vtb
-	vt.material_override = body_mat
-	vt.position = Vector3(0, spec.vtail_y, spec.vtail_z)
-	visual.add_child(vt)
-
-	var canopy := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.35
-	sph.height = 0.5
-	canopy.mesh = sph
-	canopy.material_override = glass
-	canopy.transform = Transform3D(Basis().scaled(Vector3(1.0, 1.0, 2.2)), Vector3(0, 0.5, 0.2))
-	visual.add_child(canopy)
-
-	_prop_visual = Node3D.new()
-	_prop_visual.position = Vector3(0, 0, nose_z - 0.1)
-	visual.add_child(_prop_visual)
-	for i in 3:
-		var blade := MeshInstance3D.new()
-		var bb := BoxMesh.new()
-		bb.size = Vector3(0.18, spec.prop_diameter * 0.5, 0.05)
-		blade.mesh = bb
-		blade.material_override = dark
-		var holder := Node3D.new()
-		holder.rotation.z = TAU * i / 3.0
-		blade.position = Vector3(0, spec.prop_diameter * 0.25, 0)
-		holder.add_child(blade)
-		_prop_visual.add_child(holder)
+	_prop_visual = visual.get_node("Prop")

@@ -61,6 +61,7 @@ func _draw() -> void:
 		"ALT  %4d m" % roundi(aircraft.altitude),
 		"THR  %s" % thr_text,
 		"G    %4.1f" % aircraft.g_load,
+		"TEMP %3d C%s" % [roundi(aircraft.engine.temperature), "" if aircraft.engine.running else "  ENGINE OUT"],
 	]
 	if aircraft.pilot.flaps > 0.01:
 		lines.append("FLAPS %d%%" % roundi(aircraft.pilot.flaps * 100.0))
