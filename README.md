@@ -1,67 +1,97 @@
 # Contrail
 
-A realistic-battles style WWII air combat game in Godot 4, built on the
-[Godot Aerodynamic Physics](https://github.com/addmix/godot_aerodynamic_physics) addon.
-Original game: own name, art, maps and UI. Aircraft are historical types tuned to public
-performance data.
+Realistic WWII air combat, 1941–45, built with Godot 4.7 and the Godot Aerodynamic Physics
+addon. Fly against bots offline, or online on community servers. Bots fill the teams, and
+servers can add their own aircraft and maps.
 
-Status: **R4** training, pause menu, more settings. **R3** server browser, LAN/master server, chat, scoreboard, admin console, latency-tested netcode. **R2** servers: `server.cfg` (`docs/hosting.md`), map rotation, bots fill the teams,
-and joining players download the server's aircraft and maps. **R1** content packs: aircraft, maps and gun types are validated JSON data
-(`docs/modding.md`); five aircraft (Spitfire Mk Vb, Hurricane Mk IIC, Bf 109 F-4,
-Fw 190 A-4, P-51D) and two maps (Channel Coast, Alpine Valley). Road to 1.0:
-`docs/release_plan.md`.
+![Battle over the Alpine Valley map](docs/screenshots/battle.png)
 
-Earlier: M9 polish (synthesised sound, vapour/contrails, replays, gamepad/HOTAS) · M8 multiplayer (ENet, server-authoritative, host/dedicated/join) · M7 menus (hangar, battle setup, settings, key bindings) · M6 bot battles (two teams, tickets, one life, land to repair, AI pilots) · M4
-terrain map with airfields and AA · M3 guns and damage · M2 flight models: three flyable
-aircraft (Spitfire Mk Vb, Bf 109 F-4, P-51D) tuned to public top-speed figures, with a
-mouse-aim instructor. See `docs/plan.md` for the milestones.
+- Five aircraft (Spitfire Mk Vb, Hurricane Mk IIC, Bf 109 F-4, Fw 190 A-4, P-51D) on a
+  full aerodynamic model, tuned to published performance figures.
+- Mouse aim: you point and an instructor flies the aircraft there. Or fly it directly with
+  keys, gamepad or HOTAS.
+- Battles of two teams with one life per match, tickets, ground targets, enemy markers at
+  close range, and landing on your airfield to repair, rearm and refuel.
+- Damage to wings, tail, controls, engine, fuel and pilot; fires and oil leaks.
+- Online play: a server browser with LAN discovery and an optional master server, chat, a
+  scoreboard and reconnecting. Joining players download the server's custom content.
+- Training, replays, two maps (Channel Coast, Alpine Valley), and content packs for new
+  aircraft and maps (`docs/modding.md`).
 
-## Run
+Status: version 0.9.0, the first public test release. What's done and what's next:
+`PROGRESS.md` and `docs/release_plan.md`.
+
+## Install and play
+
+- **Linux / Windows:** download the latest build from
+  [Releases](https://github.com/Wynplusplus/plane_game_2/releases), unpack it and run
+  `contrail.x86_64` or `contrail.exe`.
+- **Flatpak:** a Flathub build is being prepared (`packaging/flathub/`).
+- **From source:** install Godot 4.7.2 and run `godot --path .` in this folder.
+
+On first start the game offers **Training**: about ten minutes covering mouse aim,
+throttle, gunnery and landing.
+
+### Controls (defaults; rebind them under Key bindings)
+
+| | |
+|---|---|
+| Mouse | aim: the instructor flies where the circle is; hold **C** for free look |
+| **W/S A/D Q/E** | elevator, ailerons, rudder. Holding any of them hands the aircraft to the keys until you let go |
+| **Shift / Ctrl** | throttle (above 100 % = WEP, emergency power) |
+| **Left mouse** / **Space** | guns / secondary weapons; **right mouse** zoom |
+| Mouse wheel, **F** | flaps |
+| **G** / **B** | landing gear / wheel brakes. Land on your airfield and stop for 15 s to repair and rearm |
+| **Tab** | scoreboard (hold) |
+| **Enter** / **Y** | chat to everyone / to your team |
+| **V** / **M** | camera view / mouse aim or direct control |
+| **F9** | save a replay (battles are also saved when they end) |
+| **Esc** | menu (pauses offline) |
+| Gamepad | left stick pitch/roll, triggers rudder, right stick aim, RB guns, D-pad throttle, X flaps, Y gear, B brakes. Curve, deadzone and an absolute throttle axis are in Settings |
+
+### Multiplayer
+
+**Multiplayer** in the menu lists servers on your LAN, your favourites, and (with a master
+server URL) internet servers. Double-click one to join. To play with friends, one of you
+clicks **Host battle**, or runs a dedicated server: see [docs/hosting.md](docs/hosting.md).
+
+## Modding and hosting
+
+- [docs/modding.md](docs/modding.md): content packs (aircraft, maps and guns as JSON).
+- [docs/hosting.md](docs/hosting.md): dedicated servers, `server.cfg`, the console, the
+  master server.
+
+## Development
+
 ```sh
-flatpak run org.godotengine.Godot --path .            # menu → hangar → battle vs bots
-flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --map=valley --aircraft=p51d --bots=6 --runway --skill=0.7
-flatpak run org.godotengine.Godot --path . res://scenes/test_flight.tscn   # free flight
-# multiplayer: host from the menu, or a dedicated server + clients
-flatpak run org.godotengine.Godot --headless --path . res://scenes/battle.tscn -- --dedicated --config=server.cfg   # see docs/hosting.md
-flatpak run org.godotengine.Godot --path . res://scenes/battle.tscn -- --join=192.168.1.10:24680 --name=Me --aircraft=p51d
-flatpak run org.godotengine.Godot --path . -e         # editor
-tools/test.sh [filter]                                # headless tests
-flatpak run org.godotengine.Godot --headless --path . --fixed-fps 120 -s res://tools/perf_report.gd
+godot --path .                                   # menu
+godot --path . res://scenes/battle.tscn -- --map=valley --aircraft=p51d --bots=6 --runway
+godot --path . res://scenes/test_flight.tscn     # free flight (T: target drone, R: restart)
+godot --headless --path . res://scenes/battle.tscn -- --dedicated --config=server.cfg
+godot --path . res://scenes/battle.tscn -- --join=192.168.1.10:24680 --name=Me
+tools/test.sh [filter]                           # headless tests (GODOT=<binary>; Flatpak by default)
+(cd master && python3 -m unittest)               # master server tests
 ```
 
-Controls (mouse + keyboard, modelled on the reference game's common setup):
-- mouse = aim (the instructor flies there); hold **C** = free look
-- **W/S** elevator (S = up), **A/D** ailerons, **Q/E** rudder. Holding any of them hands the
-  aircraft to the keys (instructor only assists) and frees the mouse to look around; on
-  release the aim continues from the nose.
-- **Shift/Ctrl** throttle (above 100 % = WEP) · **mouse wheel** flaps down/up (combat,
-  take-off, landing), **F** cycles flaps
-- **G** landing gear · **B** wheel brakes (land on your airfield, stop and wait 15 s to
-  repair, rearm and refuel)
-- **left mouse** guns · **Space** secondary weapons · **right mouse** zoom
-- **F9** save a replay (battles are also saved at the end) · replay viewer: **Tab** next
-  aircraft, **P** pause, **Shift/Ctrl** speed
-- Gamepad/HOTAS: left stick pitch/roll, triggers rudder, right stick aims, RB guns, LB
-  secondary, D-pad throttle, X flaps, Y gear, B brakes; curve, deadzone and an absolute
-  throttle axis in Settings
-- **N** instructor law: wt-mouse-aim port (default) / Contrail's own ("legacy")
-- **V** chase/cockpit · **M** mouse aim / direct · **1-3** aircraft · **T** target drone · **R** restart ·
-  **F3** debug · **F8** save the last 15 s of flight to `recordings/` · **Esc** release mouse
-
-## Layout
 | Path | What |
 |---|---|
 | `addons/godot_aerodynamic_physics/` | addon v0.9.1, vendored unmodified (MIT) |
-| `aircraft/` | `Aircraft` (AeroBody3D built from an `AircraftSpec`), `LiftSurface3D`, `ParasiteDrag3D`, `PistonEngine3D`, `data/` aircraft specs |
-| `control/` | `PilotInput`, `InstructorAssist` (mouse-aim instructor, port of [wt-mouse-aim](https://github.com/cosistra/wt-mouse-aim), MIT), `LegacyInstructorAssist` (Contrail's own), `MouseAimRig`, `PlayerController`, `BotController` (AI pilot), `FlightRecorder` |
+| `aircraft/` | `Aircraft` (built from an `AircraftSpec`), custom aero surfaces, engine, gear, vapour trails |
+| `content/` | `Content` registry and the built-in `core` pack (aircraft, maps, guns as JSON) |
+| `control/` | `PilotInput`, `InstructorAssist` (mouse-aim instructor), `MouseAimRig`, `PlayerController`, `BotController` |
 | `combat/` | guns, projectiles, damage model, AA guns, effects |
-| `net/` | `NetSession`: ENet server-authoritative multiplayer |
-| `match/` | `MatchRules` (teams, tickets, one life, bounds, repair, result), `GroundUnit` |
-| `audio/` | `SoundBank` (synthesised sounds), `AircraftAudio` |
-| `ui/` | HUD (incl. tickets, kill feed, results) |
-| `world/` | `TerrainWorld` battle map, flat test world, shaders |
-| `scenes/` | runnable scenes |
-| `tests/` | headless test runner and tests |
+| `match/` | `MatchRules`, `GroundUnit` |
+| `net/` | `NetSession` (server-authoritative ENet), `Wire` (encoding), content transfer, server config, status port, browser |
+| `master/` | master server (Python, stdlib) |
+| `world/` | `TerrainWorld` built from a `MapSpec` |
+| `ui/`, `scenes/` | menus, HUD, battle, training |
+| `tests/` | headless tests |
+
+Conventions for contributors: [CONTRIBUTING.md](CONTRIBUTING.md). Releases:
+[docs/releasing.md](docs/releasing.md).
 
 ## License
-Code: MIT (see `LICENSE`). Third-party: `THIRD_PARTY.md`.
+
+MIT (see `LICENSE`). Third-party components: `THIRD_PARTY.md`. Contrail is an original
+game. It doesn't use any other game's name, art, models, sounds, maps, UI or data
+(`docs/legal.md`).

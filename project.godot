@@ -7,6 +7,7 @@ config_version=5
 config/name="Contrail"
 config/version="0.9.0"
 config/description="Realistic WWII air combat."
+config/icon="res://icon.svg"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7")
 

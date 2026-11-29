@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Wynplusplus.Contrail</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Contrail</name>
+  <summary>Realistic WWII air combat against bots or online</summary>
+  <developer id="io.github.wynplusplus">
+    <name>Wynplusplus</name>
+  </developer>
+  <description>
+    <p>
+      Contrail is a realistic air combat game set in 1941–45. Aircraft are flown by a full
+      aerodynamic model tuned to period performance data. You aim with the mouse and an
+      instructor flies the aircraft where you point, or you fly it directly with keys,
+      gamepad or HOTAS.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Battles of two teams with one life per match, tickets and ground targets</li>
+      <li>Bots that fight, defend and fill the teams</li>
+      <li>Online play on community servers with a server browser and LAN discovery</li>
+      <li>Servers can add their own aircraft and maps, which players download on joining</li>
+      <li>Damage to wings, tail, engine, fuel and pilot; landing to repair and rearm</li>
+      <li>Training, replays and gamepad/HOTAS support</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.Wynplusplus.Contrail.desktop</launchable>
+  <url type="homepage">https://github.com/Wynplusplus/plane_game_2</url>
+  <url type="bugtracker">https://github.com/Wynplusplus/plane_game_2/issues</url>
+  <url type="vcs-browser">https://github.com/Wynplusplus/plane_game_2</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Battle over the Alpine Valley map</caption>
+      <image>https://raw.githubusercontent.com/Wynplusplus/plane_game_2/main/docs/screenshots/battle.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Hangar and battle setup</caption>
+      <image>https://raw.githubusercontent.com/Wynplusplus/plane_game_2/main/docs/screenshots/hangar.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Training</caption>
+      <image>https://raw.githubusercontent.com/Wynplusplus/plane_game_2/main/docs/screenshots/training.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Server browser</caption>
+      <image>https://raw.githubusercontent.com/Wynplusplus/plane_game_2/main/docs/screenshots/servers.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>Game</category>
+    <category>Simulation</category>
+  </categories>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </recommends>
+  <supports>
+    <control>gamepad</control>
+  </supports>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-realistic">mild</content_attribute>
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="0.9.0" date="2026-11-29">
+      <description>
+        <p>First public test release: five aircraft, two maps, bots, online play with a server browser, server-provided content, training and replays.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-29 · R5 release engineering
+- Export presets: Linux, Windows, Linux dedicated server (content JSON included; tests,
+  tools and the addon demo excluded). A `.pck` export checked locally: a dedicated server
+  started from it loads the maps and aircraft.
+- GitHub Actions: CI (headless game tests + master server tests on every push) and
+  Release (on a `v*` tag: version check, tests, exports, `.pck`, checksums, GitHub release).
+  `tools/test.sh` now fails when a test fails (it always exited 0 under `sh`).
+- Flathub packaging in `packaging/flathub/`: manifest on Godot's BaseApp, desktop file
+  (validated), AppStream metainfo (validated) with screenshots and OARS, icon (also the
+  project icon). Open before submitting: repository name vs app id, BaseApp branch.
+- Player-facing README, CONTRIBUTING.md, docs/releasing.md, screenshots.
+
 ## 2026-11-29 · R4 game completeness
 - Training (menu → Training, offered on first start): five guided steps with checked
   goals - mouse aim through a ring, throttle/WEP, flying with the keys, shooting down a

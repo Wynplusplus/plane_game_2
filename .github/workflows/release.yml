@@ -1,0 +1,58 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+env:
+  GODOT_VERSION: 4.7.2
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and export templates
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          unzip -q templates.tpz
+          mv templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+      - name: Check the version matches the tag
+        run: |
+          v=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          test "v$v" = "${GITHUB_REF_NAME}" || { echo "project.godot has $v, tag is ${GITHUB_REF_NAME}"; exit 1; }
+      - name: Tests
+        run: GODOT=godot tools/test.sh
+      - name: Export
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          godot --headless --path . --import
+          mkdir -p export/linux export/windows export/server dist
+          godot --headless --path . --export-release "Linux" export/linux/contrail.x86_64
+          godot --headless --path . --export-release "Windows" export/windows/contrail.exe
+          godot --headless --path . --export-release "Linux Server" export/server/contrail-server.x86_64
+          godot --headless --path . --export-pack "Linux" "dist/contrail-$v.pck"
+          for d in linux windows server; do cp LICENSE THIRD_PARTY.md README.md "export/$d/"; done
+          cp docs/server.example.cfg docs/hosting.md export/server/
+          (cd export/linux && tar czf "../../dist/contrail-$v-linux-x86_64.tar.gz" .)
+          (cd export/windows && zip -qr "../../dist/contrail-$v-windows-x86_64.zip" .)
+          (cd export/server && tar czf "../../dist/contrail-server-$v-linux-x86_64.tar.gz" .)
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Release notes
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk '/^## /{n++} n==1' PROGRESS.md > notes.md
+          printf '\n\nThe `.pck` is the platform-independent game data (used by the Flathub build).\nChecksums: SHA256SUMS.\n' >> notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --title "Contrail ${GITHUB_REF_NAME}" --notes-file notes.md
