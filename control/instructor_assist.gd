@@ -24,6 +24,12 @@ extends FlightAssist
 ## without lag, and the low-pass time constant that smooths per-frame mouse steps.
 @export var aim_rate_feed_forward: float = 1.0
 @export var aim_rate_filter_time: float = 0.06
+## Aim offsets (deg) below this are flown with yaw and pitch only, without banking.
+@export var yaw_zone_deg: float = 6.0
+## Smoothing (s) of the aim turn rate used for banking, and the aim rate (deg/s) below
+## which the aim's motion is followed with yaw only.
+@export var bank_filter_time: float = 0.5
+@export var bank_rate_zone_dps: float = 1.5
 
 ## Set every tick by the aircraft.
 var instructor_enabled: bool = false
@@ -35,6 +41,7 @@ var avoiding_ground: float = 0.0
 var override_weight: Vector3 = Vector3.ZERO
 var aim_rate: Vector3 = Vector3.ZERO
 var _last_target: Vector3 = Vector3.ZERO
+var _aim_rate_slow: Vector3 = Vector3.ZERO
 
 func update(delta: float) -> void:
 	enable_flight_assist = instructor_enabled
@@ -84,15 +91,24 @@ func _autopilot(delta: float) -> Vector3:
 	var target := direction_target.normalized() * basis
 	var off_angle := target.angle_to(Vector3.FORWARD)
 	var pitch_error := atan2(target.y, -target.z)
-	var yaw_error := atan2(-target.x, -target.z) * (1.0 - smoothstep(deg_to_rad(4.0), deg_to_rad(15.0), off_angle))
+	# Small offsets are corrected with yaw (rudder) and pitch; banking for them makes the
+	# aircraft rock with every small mouse movement. Bank-to-turn takes over for larger ones.
+	var yaw_error := atan2(-target.x, -target.z) * (1.0 - smoothstep(deg_to_rad(yaw_zone_deg), deg_to_rad(yaw_zone_deg * 3.0), off_angle))
 	if disable_yaw_on_immelmann and absf(pitch_error) >= PI * 0.5:
 		yaw_error = 0.0
 	var speed := maxf(linear_velocity.length(), 1.0)
-	# Acceleration that swings the nose onto the aim, plus the turn acceleration the aim's own
-	# motion asks for (aim_rate x velocity, body frame); without the latter the bank in a
-	# steady turn could only come from a steady lag.
-	var turn_accel := aim_rate.cross(linear_velocity * basis) * aim_rate_feed_forward
-	var wanted := (target - Vector3.FORWARD) * speed * 2.0 + Vector3.UP * 9.81 * basis + turn_accel
+	# Acceleration that swings the nose onto the aim: its sideways part only beyond the yaw
+	# zone. Plus the turn acceleration the aim's own motion asks for (aim_rate x velocity),
+	# smoothed more than the rate feed-forward so per-frame mouse steps don't twitch the
+	# wings; without it the bank in a steady turn could only come from a steady lag.
+	var swing := (target - Vector3.FORWARD) * speed * 2.0
+	swing.x *= smoothstep(deg_to_rad(yaw_zone_deg * 0.6), deg_to_rad(yaw_zone_deg * 2.0), off_angle)
+	# Slowly filtered and with a dead zone, so it only answers sustained aim movement:
+	# flicks and hand tremor stay with yaw/pitch.
+	_aim_rate_slow = _aim_rate_slow.lerp(aim_rate, minf(1.0, delta / bank_filter_time))
+	var sustained := smoothstep(deg_to_rad(bank_rate_zone_dps), deg_to_rad(bank_rate_zone_dps * 3.0), _aim_rate_slow.length())
+	var turn_accel := _aim_rate_slow.cross(linear_velocity * basis) * aim_rate_feed_forward * sustained
+	var wanted := swing + Vector3.UP * 9.81 * basis + turn_accel
 	var roll_error := 0.0
 	if Vector2(wanted.x, wanted.y).length() > 0.5:
 		roll_error = atan2(-wanted.x, wanted.y)

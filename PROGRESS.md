@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-29 · Mouse aim: yaw for small corrections (user feedback: rocks back and forth, jittery)
+- Measured with mouse-like input (`tests/diag_jitter.gd`: aim stepped at 60 fps, hand
+  tremor, small flicks): holding still rocked the wings +-7 deg; 1-3 deg flicks banked
+  6-15 deg. Cause: the bank derived from the aim's own turn rate reacted to every per-frame
+  mouse step, and lateral offsets of a fraction of a degree asked for bank.
+- Now: offsets under `yaw_zone_deg` (6) are flown with yaw and pitch only; the bank from
+  the aim's turn rate is filtered (0.5 s) with a 1.5 deg/s dead zone so only sustained aim
+  movement banks the aircraft.
+- Result: holding still 0.08 deg wobble, 1/3 deg flicks bank 0.5/3 deg, 10 deg/s sweep
+  0.25 deg nose error. Known trade-off: slow sweeps (~3 deg/s) lag ~1.4 deg (rudder-only
+  turning is slow). Tests: `tests/test_aim_feel.gd`.
+
 ## 2026-11-29 · Mouse aim tightened (user feedback: nose did not snap to the aim)
 - Measured first (`tests/diag_aim.gd`): 3 deg flicks took ~1 s, tracking a moving aim lagged
   1.6 deg at 5 deg/s, 10 deg steps wandered.
