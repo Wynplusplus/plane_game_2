@@ -22,6 +22,8 @@ func _ready() -> void:
 	camera.fov = 70.0
 	camera.near = 0.2
 	camera.far = 40000.0
+	# Placed every rendered frame from the aircraft's interpolated transform already.
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(camera)
 	camera.current = true
 
