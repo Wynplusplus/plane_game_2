@@ -2,7 +2,7 @@
 
 1. Set the version in `project.godot` (`config/version`). Add a release entry to
    `packaging/flathub/io.github.Wynplusplus.plane_game_2.metainfo.xml`, and a section at the
-   top of `PROGRESS.md` (it becomes the release notes).
+   top of `CHANGELOG.md` (`## <version> (date)`; it becomes the release notes).
 2. Run `tools/test.sh` and `cd master && python3 -m unittest`.
 3. Commit, then tag and push: `git tag v0.9.0 && git push origin v0.9.0`.
 4. The **Release** workflow checks that the tag matches the version, runs the tests,

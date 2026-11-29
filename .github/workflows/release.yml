@@ -50,8 +50,9 @@ jobs:
       - name: Release notes
         run: |
           v="${GITHUB_REF_NAME#v}"
-          awk '/^## /{n++} n==1' PROGRESS.md > notes.md
-          printf '\n\nThe `.pck` is the platform-independent game data (used by the Flathub build).\nChecksums: SHA256SUMS.\n' >> notes.md
+          # The section of CHANGELOG.md for this version (from its heading to the next one).
+          awk -v v="## $v " 'index($0, v) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no section for $v"; exit 1; }
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
