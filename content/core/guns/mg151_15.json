@@ -1,0 +1,13 @@
+{
+	"_about": "MG 151 15 mm. A: MG 151/15, ~700 rpm, 960 m/s; drag and damage are estimates (C).",
+	"name": "MG 151 15 mm",
+	"group": "mg",
+	"caliber": 15.0,
+	"muzzle_velocity": 960,
+	"rpm": 700,
+	"mass": 0.057,
+	"cd": 0.32,
+	"damage": 17,
+	"he": 3,
+	"tracer_every": 4
+}

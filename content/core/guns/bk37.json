@@ -1,0 +1,13 @@
+{
+	"_about": "BK 3,7 37 mm. A: BK 3,7 (Flak 18 derived), ~160 rpm; drag and damage are estimates (C).",
+	"name": "BK 3,7 37 mm",
+	"group": "cannon",
+	"caliber": 37.0,
+	"muzzle_velocity": 860,
+	"rpm": 160,
+	"mass": 0.64,
+	"cd": 0.4,
+	"damage": 95,
+	"he": 40,
+	"tracer_every": 2
+}

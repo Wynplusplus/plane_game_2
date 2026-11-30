@@ -10,6 +10,12 @@ extends AeroInfluencer3D
 
 const HP_TO_W := 745.7
 const IDLE_FRACTION := 0.05
+const KGF := 9.80665
+
+## "piston" (power tables in hp, propeller thrust), "jet" or "rocket" (tables hold static
+## thrust in kgf). Jet thrust falls with air density (~sigma^0.8, C) and rises a little with
+## ram (C); rocket thrust is independent of altitude and speed.
+@export var kind: String = "piston"
 
 @export var power_mil: PackedVector2Array
 @export var power_wep: PackedVector2Array
@@ -65,6 +71,18 @@ func _table_power(table: PackedVector2Array, alt: float) -> float:
 	var sigma: float = units.get_density_at_altitude(alt) / units.get_density_at_altitude(last.x)
 	return last.y * maxf(0.0, 1.132 * sigma - 0.132)
 
+## Jet or rocket thrust (N) for a throttle setting at altitude and forward speed.
+func reaction_thrust(alt: float, throttle_setting: float, forward_speed: float) -> float:
+	var table := power_wep if throttle_setting > 1.0 and not power_wep.is_empty() else power_mil
+	var kgf := sample_table(table, 0.0 if kind == "rocket" else alt)
+	var t := kgf * KGF * lerpf(IDLE_FRACTION, 1.0, clampf(throttle_setting, 0.0, 1.0))
+	if kind == "jet":
+		var units := get_node_or_null("/root/AeroUnits")
+		if units != null and table.size() < 2:
+			t *= pow(units.get_density_at_altitude(alt) / 1.225, 0.8)
+		t *= 1.0 + 0.0005 * maxf(forward_speed, 0.0)   # ram recovery (C)
+	return t
+
 func thrust_at(power: float, forward_speed: float) -> float:
 	var v := maxf(forward_speed, 0.0)
 	return efficiency * power / sqrt(v * v + static_speed * static_speed)
@@ -77,7 +95,11 @@ func _calculate_forces(substep_delta: float = 0.0) -> PackedVector3Array:
 		power_w = power_hp(altitude, throttle) * HP_TO_W * power_scale
 	var forward := -global_basis.z
 	var forward_speed := (-world_air_velocity).dot(forward)
-	thrust_n = thrust_at(power_w, forward_speed)
+	if kind == "piston":
+		thrust_n = thrust_at(power_w, forward_speed)
+	else:
+		thrust_n = reaction_thrust(altitude, throttle, forward_speed) * power_scale if running else 0.0
+		power_w = thrust_n * maxf(forward_speed, 0.0)
 	_current_force = forward * thrust_n
 	_current_torque = relative_position.cross(_current_force)
 	# Reaction to a clockwise (seen from the cockpit) propeller rolls the aircraft left.

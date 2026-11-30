@@ -1,0 +1,13 @@
+{
+	"_about": "PV-1 7.62 mm. A: PV-1 (air-cooled Maxim), ~750 rpm synchronised; drag and damage are estimates (C).",
+	"name": "PV-1 7.62 mm",
+	"group": "mg",
+	"caliber": 7.62,
+	"muzzle_velocity": 825,
+	"rpm": 750,
+	"mass": 0.0096,
+	"cd": 0.3,
+	"damage": 4.5,
+	"he": 0,
+	"tracer_every": 5
+}

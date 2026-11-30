@@ -1,0 +1,13 @@
+{
+	"_about": "ShVAK 20 mm. A: ShVAK, 700-800 rpm, 790 m/s, 96 g; drag and damage are estimates (C).",
+	"name": "ShVAK 20 mm",
+	"group": "cannon",
+	"caliber": 20.0,
+	"muzzle_velocity": 790,
+	"rpm": 750,
+	"mass": 0.096,
+	"cd": 0.38,
+	"damage": 18,
+	"he": 24,
+	"tracer_every": 3
+}

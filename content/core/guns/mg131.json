@@ -1,0 +1,13 @@
+{
+	"_about": "MG 131 13 mm. A: MG 131, ~900 rpm, 750 m/s; drag and damage are estimates (C).",
+	"name": "MG 131 13 mm",
+	"group": "mg",
+	"caliber": 13.0,
+	"muzzle_velocity": 750,
+	"rpm": 900,
+	"mass": 0.034,
+	"cd": 0.32,
+	"damage": 11,
+	"he": 4,
+	"tracer_every": 4
+}

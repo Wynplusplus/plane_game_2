@@ -50,7 +50,7 @@ version of it, downloads it from your server. Pack files are data only and are v
 both sides, so packs can't run code on players' machines. Downloads are cached by hash in
 the player's `user://content_cache/`.
 
-- Limits: 32 MB and 256 files per pack. Downloads run at about 2 MB/s per player.
+- Limits: 32 MB and 1024 files per pack. Downloads run at about 2 MB/s per player.
 - Players can turn downloads off. They then can't join servers whose packs they don't have.
 - A server running a different game version (a different `core` pack or network protocol)
   refuses the connection with a message.

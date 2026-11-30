@@ -2,6 +2,8 @@
 	"_about": "Focke-Wulf Fw 190 A-4 (BMW 801 D-2).\n\nConfidence: A = published figure, B = derived, C = engineering estimate, T = tuned.\nPublic references: general histories and the Wikipedia article \"Focke-Wulf Fw 190\"\n(dimensions, weights, performance). TODO-verify against period test reports.",
 	"id": "fw190_a4",
 	"display_name": "Fw 190 A-4",
+	"nation": "Germany",
+	"year": 1942,
 	"mass": 3900.0,
 	"gyration_radii": [0.38, 0.39, 0.25],
 	"length": 8.95,

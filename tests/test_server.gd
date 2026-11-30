@@ -121,7 +121,7 @@ func test_transfer_rejects_bad_data() -> void:
 	# A pack whose content does not match the announced hash is not stored.
 	var t := ContentTransfer.new()
 	var fake := "ab".repeat(32)
-	check(t.begin({"id": "core", "hash": fake, "bytes": 1000000}) == "", "begin failed")
+	check(t.begin({"id": "core", "hash": fake, "bytes": Content.packs.core.bytes}) == "", "begin failed")
 	for f: Array in ContentTransfer.read_pack("res://content/core"):
 		check(t.add_chunk(f[0], 0, f[1]) == "", "chunk refused")
 	var err := t.finish()

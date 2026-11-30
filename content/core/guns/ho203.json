@@ -1,0 +1,13 @@
+{
+	"_about": "Ho-203 37 mm. A: Ho-203, ~120 rpm, 570 m/s; drag and damage are estimates (C).",
+	"name": "Ho-203 37 mm",
+	"group": "cannon",
+	"caliber": 37.0,
+	"muzzle_velocity": 570,
+	"rpm": 120,
+	"mass": 0.475,
+	"cd": 0.42,
+	"damage": 50,
+	"he": 60,
+	"tracer_every": 2
+}

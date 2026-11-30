@@ -1,0 +1,13 @@
+{
+	"_about": "MK 103 30 mm. A: MK 103, ~400 rpm, 860 m/s; drag and damage are estimates (C).",
+	"name": "MK 103 30 mm",
+	"group": "cannon",
+	"caliber": 30.0,
+	"muzzle_velocity": 860,
+	"rpm": 400,
+	"mass": 0.33,
+	"cd": 0.4,
+	"damage": 50,
+	"he": 90,
+	"tracer_every": 3
+}

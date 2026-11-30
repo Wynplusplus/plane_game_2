@@ -2,6 +2,8 @@
 	"_about": "Hawker Hurricane Mk IIC (Merlin XX).\n\nConfidence: A = published figure, B = derived, C = engineering estimate, T = tuned.\nPublic references: general histories and the Wikipedia article \"Hawker Hurricane\"\n(dimensions, weights, performance). TODO-verify against period test reports.",
 	"id": "hurricane_2c",
 	"display_name": "Hurricane Mk IIC",
+	"nation": "Britain",
+	"year": 1941,
 	"mass": 3400.0,
 	"gyration_radii": [0.38, 0.39, 0.25],
 	"length": 9.84,

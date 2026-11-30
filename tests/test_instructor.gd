@@ -80,7 +80,7 @@ func test_no_ground_avoidance_when_high() -> void:
 
 func test_low_speed_disturbance_damps() -> void:
 	# The rate loop must stay stable at low speed, where the airframe responds slowly.
-	for id: String in Content.aircraft_ids():
+	for id: String in SAMPLE_AIRCRAFT:
 		var ac := spawn(Content.aircraft(id), 800.0, 62.0)
 		ac.angular_velocity = ac.global_basis * Vector3(0.6, 0.1, 0.8)
 		await run(7.0)

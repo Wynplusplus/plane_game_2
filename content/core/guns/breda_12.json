@@ -1,0 +1,13 @@
+{
+	"_about": "Breda-SAFAT 12.7 mm. A: Breda-SAFAT 12.7, ~700 rpm; drag and damage are estimates (C).",
+	"name": "Breda-SAFAT 12.7 mm",
+	"group": "mg",
+	"caliber": 12.7,
+	"muzzle_velocity": 765,
+	"rpm": 700,
+	"mass": 0.036,
+	"cd": 0.32,
+	"damage": 11,
+	"he": 3,
+	"tracer_every": 4
+}

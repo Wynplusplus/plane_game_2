@@ -1,0 +1,13 @@
+{
+	"_about": "NS-45 45 mm. A: NS-45, ~260 rpm, 780 m/s, 1.07 kg; drag and damage are estimates (C).",
+	"name": "NS-45 45 mm",
+	"group": "cannon",
+	"caliber": 45.0,
+	"muzzle_velocity": 780,
+	"rpm": 260,
+	"mass": 1.065,
+	"cd": 0.42,
+	"damage": 120,
+	"he": 90,
+	"tracer_every": 2
+}

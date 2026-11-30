@@ -31,6 +31,12 @@ Physics addon. Plan and milestones: `docs/plan.md` (M0–M9, done) and `docs/rel
   movie/<dir>/f.png --fixed-fps 30 --quit-after 200 -- --demo` (Flatpak cannot see /tmp; the
   `movie/` folder is git-ignored).
 - New `class_name` scripts need the import pass that `tools/test.sh` runs.
+- The roster (240 IL-2 1946 types) is generated: edit `tools/roster/aircraft_table.py`
+  (public figures) or `guns.py`, then run `python3 tools/roster/build_roster.py [--only ids]`,
+  `tools/format_json.py`, and `tools/tune_drag.gd -- --write <ids>` for changed aircraft.
+  Tuned drag areas are kept (`_tuned`). `tools/roster_check.gd` flies the whole roster with
+  bots; `tools/content_check.gd` lists validation errors. The five hand-made aircraft
+  (spitfire_mk5, hurricane_2c, bf109_f4, fw190_a4, p51d) are not generated.
 - `tools/format_json.py FILE...` formats content JSON; `tools/tune_drag.gd -- <id>` suggests
   `fuselage_cda` for the reference top speed; `tools/perf_report.gd -- <id>` prints speeds
   and climb.

@@ -132,6 +132,11 @@ func _physics_process(delta: float) -> void:
 		var goal := _patrol_point()
 		var to := goal - pos
 		var climb := clampf((PATROL_ALT - pos.y) / 1500.0, -0.15, 0.25)
+		# Underpowered types (bombers, attackers) would trade all their speed for height:
+		# climb only as steeply as the margin above the stall allows.
+		var spec := aircraft.spec
+		var stall := sqrt(2.0 * spec.mass * 9.81 / (1.225 * spec.wing_area * spec.wing_cl_max))
+		climb = minf(climb, clampf((aircraft.ias() - 1.35 * stall) / (0.8 * stall), -0.05, 0.25))
 		aim = (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * climb).normalized()
 
 	aim = _bounds_guard(pos, aim)

@@ -1,0 +1,13 @@
+{
+	"_about": "Ho-105 30 mm. A: Ho-105, ~400 rpm, 700 m/s; drag and damage are estimates (C).",
+	"name": "Ho-105 30 mm",
+	"group": "cannon",
+	"caliber": 30.0,
+	"muzzle_velocity": 700,
+	"rpm": 400,
+	"mass": 0.26,
+	"cd": 0.42,
+	"damage": 40,
+	"he": 70,
+	"tracer_every": 3
+}

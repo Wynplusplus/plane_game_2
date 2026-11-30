@@ -1,0 +1,13 @@
+{
+	"_about": "VYa-23 23 mm. A: VYa-23, ~600 rpm, 905 m/s, 200 g; drag and damage are estimates (C).",
+	"name": "VYa-23 23 mm",
+	"group": "cannon",
+	"caliber": 23.0,
+	"muzzle_velocity": 905,
+	"rpm": 600,
+	"mass": 0.2,
+	"cd": 0.38,
+	"damage": 34,
+	"he": 30,
+	"tracer_every": 3
+}

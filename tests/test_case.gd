@@ -8,6 +8,13 @@ var errors: Array[String] = []
 ## error) is reported as a failure by the runner.
 var checks: int = 0
 var log_lines: Array[String] = []
+## A representative sample of the roster for the slower flight tests (the five hand-tuned
+## aircraft plus one of each kind: biplane, trainer, attacker, twins, four-engine, jet,
+## rocket, tricycle gear, late-war fighters). tools/roster_check.gd flies all of them.
+const SAMPLE_AIRCRAFT := ["spitfire_mk5", "bf109_f4", "p51d", "hurricane_2c", "fw190_a4",
+	"i153_m62", "u2", "yak9u", "la7", "il2m_late", "bf110g2", "pe2_s110", "b24d", "me262a1a",
+	"me163b", "p39q1", "a6m5", "ki84_ia", "p47d27", "tempest5", "tb3_m17"]
+
 var world: Node3D
 ## Instructor law for spawned aircraft ("chase" = wt-mouse-aim port, "legacy" = own law).
 var law := "chase"

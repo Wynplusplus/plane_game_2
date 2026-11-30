@@ -1,0 +1,13 @@
+{
+	"_about": "M1919 .30. A: AN/M2 .30, ~1200 rpm; drag and damage are estimates (C).",
+	"name": "M1919 .30",
+	"group": "mg",
+	"caliber": 7.62,
+	"muzzle_velocity": 850,
+	"rpm": 1200,
+	"mass": 0.0097,
+	"cd": 0.3,
+	"damage": 4.5,
+	"he": 0,
+	"tracer_every": 5
+}

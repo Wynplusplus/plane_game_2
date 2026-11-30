@@ -29,14 +29,16 @@ func _rm(path: String) -> void:
 
 func test_core_pack_loads_cleanly() -> void:
 	Content.reload_packs()
-	note("packs %s, aircraft %s, maps %s" % [Content.packs.keys(), Content.aircraft_ids(), Content.map_ids()])
+	note("packs %s, %d aircraft, maps %s" % [Content.packs.keys(), Content.aircraft_ids().size(), Content.map_ids()])
 	var core_errors := Content.errors.filter(func(e: String): return e.begins_with("core") or e.begins_with("res://"))
 	check(core_errors.is_empty(), "core pack errors: %s" % [core_errors])
 	check(Content.packs.has("core"), "no core pack")
 	for id in ["spitfire_mk5", "bf109_f4", "p51d"]:
 		check(Content.has_aircraft(id), "missing aircraft " + id)
 	check(Content.has_map("coast") and Content.has_map("valley"), "missing maps")
-	check(Content.packs.core.aircraft.size() == 5, "core aircraft missing: %s" % [Content.packs.core.aircraft])
+	check(Content.packs.core.aircraft.size() >= 240, "core roster incomplete: %d aircraft" % Content.packs.core.aircraft.size())
+	for id: String in SAMPLE_AIRCRAFT:
+		check(Content.has_aircraft(id), "sample aircraft missing: " + id)
 	for id in Content.packs.core.aircraft:
 		var e := Content.aircraft(id).plane_elo
 		check(e >= 0 and e <= 100, "%s plane elo %d outside 0-100" % [id, e])

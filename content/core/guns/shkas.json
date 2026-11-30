@@ -1,0 +1,13 @@
+{
+	"_about": "ShKAS 7.62 mm. A: ShKAS, 1800 rpm, 825 m/s, 9.6 g; drag and damage are estimates (C).",
+	"name": "ShKAS 7.62 mm",
+	"group": "mg",
+	"caliber": 7.62,
+	"muzzle_velocity": 825,
+	"rpm": 1800,
+	"mass": 0.0096,
+	"cd": 0.3,
+	"damage": 4.5,
+	"he": 0,
+	"tracer_every": 5
+}

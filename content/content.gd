@@ -10,7 +10,7 @@ extends RefCounted
 
 const FORMAT := 1
 const MAX_PACK_BYTES := 32 * 1024 * 1024
-const MAX_FILES := 256
+const MAX_FILES := 1024
 const MAX_JSON_BYTES := 512 * 1024
 const MAX_HEIGHTMAP := 1025
 const BUILTIN_DIR := "res://content"

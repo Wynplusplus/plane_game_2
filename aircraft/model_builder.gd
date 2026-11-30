@@ -81,33 +81,54 @@ static func build_placeholder(spec: AircraftSpec) -> Node3D:
 		Vector3(0, spec.fuselage_radius * spec.fuselage_height_ratio * 0.78, spec.canopy_z))
 	root.add_child(canopy)
 
-	var prop := Node3D.new()
-	prop.name = "Prop"
-	prop.position = Vector3(0, 0, nose_z)
-	root.add_child(prop)
-	var spinner := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = spec.fuselage_radius * 0.38
-	cone.height = 0.55
-	cone.radial_segments = 10
-	spinner.mesh = cone
-	spinner.material_override = dark
-	spinner.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0, -0.2))
-	prop.add_child(spinner)
-	var blades := 3 if spec.prop_blades <= 0 else spec.prop_blades
-	for i in blades:
-		var holder := Node3D.new()
-		holder.rotation.z = TAU * i / float(blades)
-		var blade := MeshInstance3D.new()
-		var bb := BoxMesh.new()
-		bb.size = Vector3(0.2, spec.prop_diameter * 0.5, 0.04)
-		blade.mesh = bb
-		blade.material_override = dark
-		blade.position = Vector3(0, spec.prop_diameter * 0.25, 0)
-		holder.add_child(blade)
-		prop.add_child(holder)
-	var props: Array[Node3D] = [root.get_node("Prop") as Node3D]
+	var props: Array[Node3D] = []
+	var positions := spec.engine_positions()
+	for i in positions.size():
+		var at: Vector3 = positions[i]
+		var on_centre := absf(at.x) < 0.01
+		if not on_centre or spec.engine_kind != "piston":
+			# Engine nacelle (or jet / rocket pod) along the flight direction.
+			var nac := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			var r := clampf(spec.prop_diameter * 0.14, 0.35, 0.7) if spec.engine_kind == "piston" else 0.45
+			cyl.top_radius = r * 0.85
+			cyl.bottom_radius = r
+			cyl.height = 3.2 if spec.engine_kind == "piston" else 3.8
+			cyl.radial_segments = 10
+			nac.mesh = cyl
+			nac.material_override = paint if spec.engine_kind == "piston" else dark
+			nac.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), at + Vector3(0, 0, 1.4))
+			if not on_centre or spec.engine_kind != "rocket":
+				root.add_child(nac)
+		if spec.engine_kind != "piston":
+			continue
+		var prop := Node3D.new()
+		prop.name = "Prop" if i == 0 else "Prop%d" % (i + 1)
+		prop.position = Vector3(at.x, at.y, nose_z if on_centre else at.z - 0.35)
+		root.add_child(prop)
+		var spinner := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = spec.fuselage_radius * 0.38 if on_centre else 0.25
+		cone.height = 0.55
+		cone.radial_segments = 10
+		spinner.mesh = cone
+		spinner.material_override = dark
+		spinner.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0, -0.2))
+		prop.add_child(spinner)
+		var blades := 3 if spec.prop_blades <= 0 else spec.prop_blades
+		for k in blades:
+			var holder := Node3D.new()
+			holder.rotation.z = TAU * k / float(blades)
+			var blade := MeshInstance3D.new()
+			var bb := BoxMesh.new()
+			bb.size = Vector3(0.2, spec.prop_diameter * 0.5, 0.04)
+			blade.mesh = bb
+			blade.material_override = dark
+			blade.position = Vector3(0, spec.prop_diameter * 0.25, 0)
+			holder.add_child(blade)
+			prop.add_child(holder)
+		props.append(prop)
 	root.set_meta("propellers", props)
 	root.set_meta("prop_axis", Vector3.FORWARD)
 	return root

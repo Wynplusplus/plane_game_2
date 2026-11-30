@@ -105,9 +105,10 @@ func _apply_effects() -> void:
 	_section_effect(_surface("htail_r"), h)
 	_section_effect(_surface("vtail"), fraction("vtail"))
 	var e := fraction("engine")
-	aircraft.engine.power_scale = 0.0 if e <= 0.0 else 0.35 + 0.65 * e
-	if e <= 0.0:
-		aircraft.engine.running = false
+	for eng in aircraft.engines:
+		eng.power_scale = 0.0 if e <= 0.0 else 0.35 + 0.65 * e
+		if e <= 0.0:
+			eng.running = false
 
 
 ## Holes cost lift and add drag; a section at 0 hp is gone.
@@ -154,7 +155,7 @@ func _physics_process(delta: float) -> void:
 		if aircraft and oil_leak and _smoke:
 			_smoke.emitting = true
 		return
-	if oil_leak and aircraft.engine.running:
+	if oil_leak and aircraft.engine.running and aircraft.engine.kind == "piston":
 		aircraft.engine.temperature += 1.5 * delta
 		_ensure_effects()
 		_smoke.emitting = true

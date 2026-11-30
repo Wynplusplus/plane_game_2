@@ -1,0 +1,13 @@
+{
+	"_about": "Ho-3 20 mm. A: Ho-3, ~400 rpm; drag and damage are estimates (C).",
+	"name": "Ho-3 20 mm",
+	"group": "cannon",
+	"caliber": 20.0,
+	"muzzle_velocity": 820,
+	"rpm": 400,
+	"mass": 0.162,
+	"cd": 0.38,
+	"damage": 28,
+	"he": 22,
+	"tracer_every": 3
+}

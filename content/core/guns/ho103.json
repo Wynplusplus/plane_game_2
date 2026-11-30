@@ -1,0 +1,13 @@
+{
+	"_about": "Ho-103 12.7 mm. A: Ho-103, ~900 rpm, 780 m/s; drag and damage are estimates (C).",
+	"name": "Ho-103 12.7 mm",
+	"group": "mg",
+	"caliber": 12.7,
+	"muzzle_velocity": 780,
+	"rpm": 900,
+	"mass": 0.036,
+	"cd": 0.32,
+	"damage": 11,
+	"he": 4,
+	"tracer_every": 4
+}

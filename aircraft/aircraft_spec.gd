@@ -7,6 +7,9 @@ extends Resource
 
 @export var id: String = ""
 @export var display_name: String = ""
+## For lists and filters: the country that flew it and the year it entered service.
+@export var nation: String = ""
+@export var year: int = 1940
 
 @export_group("Mass")
 ## Combat weight in kg (aircraft + pilot + ammo + typical fuel).
@@ -82,6 +85,13 @@ extends Resource
 ## Fraction of the propeller's reaction torque applied to the airframe (0 = none).
 @export var prop_torque_factor: float = 0.0
 @export var engine_z: float = -3.0
+## Number of engines (1-6), spread evenly across `engine_span` (m, centre to centre of the
+## outermost pair; 0 = all on the centre line). Each engine has the power table above.
+@export var engine_count: int = 1
+@export var engine_span: float = 0.0
+## "piston" (power tables in hp, propeller), "jet" or "rocket" (power tables hold static
+## thrust in kgf per engine instead; no propeller).
+@export var engine_kind: String = "piston"
 
 @export_group("Instructor")
 @export var g_limit: float = 8.0
@@ -96,6 +106,9 @@ extends Resource
 ## Main wheel track (m) and the main wheels' z (ahead of the CG = negative).
 @export var main_gear_track: float = 1.9
 @export var main_gear_z: float = -0.7
+## Tricycle gear: a nose wheel ahead instead of a tail wheel (main wheels then sit behind the
+## CG, set by main_gear_z > 0), and the aircraft sits level.
+@export var nose_gear: bool = false
 
 @export_group("Weapons")
 ## Guns: [preset id (Guns.PRESETS), local position, rounds].
@@ -133,6 +146,16 @@ extends Resource
 @export var ref_climb_ms: float = 0.0
 @export var ref_sources: String = ""
 
+## Engine positions (aircraft frame): spread across `engine_span` at `engine_z`.
+func engine_positions() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i in engine_count:
+		var x := 0.0
+		if engine_count > 1:
+			x = lerpf(-engine_span * 0.5, engine_span * 0.5, float(i) / (engine_count - 1))
+		out.append(Vector3(x, 0.0 if engine_count == 1 else wing_y + 0.1, engine_z))
+	return out
+
 func mean_chord() -> float:
 	return wing_area / wingspan
 
@@ -164,16 +187,16 @@ const LIMITS := {
 	"htail_z": [0.5, 30.0], "htail_y": [-3.0, 5.0], "htail_incidence_deg": [-8.0, 8.0],
 	"tail_downwash_factor": [0.0, 1.0], "elevator_alpha_deg": [0.0, 30.0], "vtail_area": [0.2, 40.0],
 	"vtail_height": [0.3, 10.0], "vtail_z": [0.5, 30.0], "vtail_y": [-3.0, 6.0], "rudder_alpha_deg": [0.0, 30.0],
-	"fuselage_cda": [0.01, 5.0], "mach_crit": [0.4, 0.95], "control_lock_ias_kmh": [200.0, 1200.0],
+	"fuselage_cda": [0.01, 15.0], "mach_crit": [0.4, 0.95], "control_lock_ias_kmh": [200.0, 1200.0],
 	"control_rate": [0.5, 50.0], "prop_efficiency": [0.3, 0.95], "prop_static_speed": [5.0, 100.0],
 	"prop_diameter": [1.0, 6.0], "prop_torque_factor": [0.0, 2.0], "engine_z": [-15.0, 15.0],
 	"g_limit": [2.0, 15.0], "negative_g_limit": [0.5, 10.0], "alpha_limit_deg": [4.0, 30.0],
 	"tuned_airspeed": [30.0, 300.0], "main_gear_track": [0.5, 15.0], "main_gear_z": [-6.0, 6.0],
 	"convergence": [50.0, 1500.0], "wing_taper": [0.1, 1.0], "fuselage_radius": [0.2, 3.0],
-	"fuselage_height_ratio": [0.5, 2.5], "canopy_z": [-10.0, 10.0], "prop_blades": [2, 8],
+	"fuselage_height_ratio": [0.5, 2.5], "canopy_z": [-10.0, 10.0], "prop_blades": [0, 8],
 	"ref_top_speed_kmh": [0.0, 1200.0], "ref_top_speed_alt_m": [0.0, 15000.0],
-	"ref_top_speed_throttle": [0.0, 1.2], "ref_climb_ms": [0.0, 60.0],
-	"plane_elo": [0, 100],
+	"ref_top_speed_throttle": [0.0, 1.2], "ref_climb_ms": [0.0, 100.0],
+	"plane_elo": [0, 100], "year": [1910, 1960], "engine_count": [1, 6], "engine_span": [0.0, 40.0],
 }
 
 ## Fields stored in data files: every script-exported property, in declaration order.
@@ -227,6 +250,12 @@ static func from_dict(d: Dictionary, errors: Array[String], gun_exists := Callab
 		errors.append("display_name: 1-48 characters")
 	if s.il2_class != "" and not s.il2_class.begins_with("air.") or s.il2_class.length() > 64:
 		errors.append("il2_class: a class name like \"air.BF_109F4\"")
+	if s.nation.length() > 24:
+		errors.append("nation: up to 24 characters")
+	if not s.engine_kind in ["piston", "jet", "rocket"]:
+		errors.append("engine_kind: \"piston\", \"jet\" or \"rocket\"")
+	if s.engine_count > 1 and s.engine_span <= 0.0 and s.engine_count % 2 == 0:
+		errors.append("engine_span: an even number of engines needs a span")
 	if s.power_mil.is_empty():
 		errors.append("power_mil: needs at least one [altitude_m, hp] point")
 	for g: Array in s.guns:

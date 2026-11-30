@@ -11,7 +11,9 @@ var spec: AircraftSpec
 var pilot := PilotInput.new()
 var team: int = 0
 var control: AeroControlComponent
+## The first engine (instruments, sound) and all engines (thrust, damage, repair).
 var engine: PistonEngine3D
+var engines: Array[PistonEngine3D] = []
 var fuselage_drag: ParasiteDrag3D
 var surfaces: Dictionary = {}
 var visual: Node3D
@@ -202,15 +204,21 @@ func _build() -> void:
 	fuselage_drag.mach_crit = spec.mach_crit
 	add_child(fuselage_drag)
 
-	engine = PistonEngine3D.new()
-	engine.name = "Engine"
-	engine.position = Vector3(0, 0, spec.engine_z)
-	engine.power_mil = spec.power_mil
-	engine.power_wep = spec.power_wep
-	engine.efficiency = spec.prop_efficiency
-	engine.static_speed = spec.prop_static_speed
-	engine.torque_factor = spec.prop_torque_factor
-	add_child(engine)
+	var positions := spec.engine_positions()
+	for i in positions.size():
+		var e := PistonEngine3D.new()
+		e.name = "Engine" if i == 0 else "Engine%d" % (i + 1)
+		e.position = positions[i]
+		e.kind = spec.engine_kind
+		e.power_mil = spec.power_mil
+		e.power_wep = spec.power_wep
+		e.efficiency = spec.prop_efficiency
+		e.static_speed = spec.prop_static_speed
+		# Multi-engine aircraft mostly had handed or opposite torque effects: none (C).
+		e.torque_factor = spec.prop_torque_factor if positions.size() == 1 else 0.0
+		add_child(e)
+		engines.append(e)
+	engine = engines[0]
 
 	damage = DamageModel.new()
 	damage.name = "Damage"

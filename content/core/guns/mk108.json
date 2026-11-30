@@ -1,0 +1,13 @@
+{
+	"_about": "MK 108 30 mm. A: MK 108, ~600 rpm, 505 m/s, 330 g mine shell; drag and damage are estimates (C).",
+	"name": "MK 108 30 mm",
+	"group": "cannon",
+	"caliber": 30.0,
+	"muzzle_velocity": 505,
+	"rpm": 600,
+	"mass": 0.33,
+	"cd": 0.45,
+	"damage": 25,
+	"he": 110,
+	"tracer_every": 3
+}

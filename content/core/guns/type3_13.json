@@ -1,0 +1,13 @@
+{
+	"_about": "Type 3 13.2 mm. A: Type 3, ~800 rpm; drag and damage are estimates (C).",
+	"name": "Type 3 13.2 mm",
+	"group": "mg",
+	"caliber": 13.2,
+	"muzzle_velocity": 790,
+	"rpm": 800,
+	"mass": 0.052,
+	"cd": 0.32,
+	"damage": 15,
+	"he": 2,
+	"tracer_every": 4
+}

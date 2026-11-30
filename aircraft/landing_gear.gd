@@ -25,14 +25,16 @@ func setup(owner_aircraft: Aircraft, extended: bool) -> void:
 func wheel_positions() -> Array[Vector3]:
 	var s := aircraft.spec
 	var drop := s.fuselage_radius * s.fuselage_height_ratio + 0.85
-	return [Vector3(-s.main_gear_track * 0.5, -drop, s.main_gear_z), Vector3(s.main_gear_track * 0.5, -drop, s.main_gear_z),
-		Vector3(0, -s.fuselage_radius * 0.6, s.htail_z - 0.2)]
+	var third := Vector3(0, -s.fuselage_radius * 0.6, s.htail_z - 0.2)
+	if s.nose_gear:
+		third = Vector3(0, -drop + 0.1, -s.length * 0.36)
+	return [Vector3(-s.main_gear_track * 0.5, -drop, s.main_gear_z), Vector3(s.main_gear_track * 0.5, -drop, s.main_gear_z), third]
 
 func _extend() -> void:
 	var pos := wheel_positions()
 	for i in pos.size():
 		var w := VehicleWheel3D.new()
-		w.name = ["GearL", "GearR", "TailWheel"][i]
+		w.name = ["GearL", "GearR", "NoseWheel" if aircraft.spec.nose_gear else "TailWheel"][i]
 		w.position = pos[i]
 		var tail := i == 2
 		w.wheel_radius = WHEEL_RADIUS * (0.55 if tail else 1.0)
@@ -81,6 +83,8 @@ func _physics_process(_delta: float) -> void:
 	# Steer with the actual rudder command (instructor or keys). The tail wheel sits behind
 	# the CG: nose left (+yaw) needs the wheel turned the other way.
 	var steer := -clampf(aircraft.get_control_command("yaw"), -1.0, 1.0) * deg_to_rad(25.0)
+	if aircraft.spec.nose_gear:
+		steer = -steer   # a nose wheel ahead of the CG turns the same way as the nose
 	# VehicleBody3D pushes its own `steering` to every steering wheel each tick.
 	aircraft.steering = steer
 	for w in wheels:

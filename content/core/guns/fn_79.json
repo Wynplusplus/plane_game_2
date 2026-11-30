@@ -1,0 +1,13 @@
+{
+	"_about": "FN-Browning 7.92 mm. A: FN-Browning 7.92 (IAR 80, P.11c, B-534); drag and damage are estimates (C).",
+	"name": "FN-Browning 7.92 mm",
+	"group": "mg",
+	"caliber": 7.92,
+	"muzzle_velocity": 830,
+	"rpm": 1100,
+	"mass": 0.0118,
+	"cd": 0.3,
+	"damage": 5,
+	"he": 0,
+	"tracer_every": 5
+}

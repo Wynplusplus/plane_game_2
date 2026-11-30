@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.0 (2026-11-30)
+
+- **243 aircraft**: every flyable type of IL-2 Sturmovik 1946 (except the Mistel
+  composite), from the I-15 and U-2 to the Me 262 and Me 163. Their flight data comes from
+  approximate public figures, with each value's source noted; each is tuned to its
+  published top speed. Bombers fly with their forward guns for now; turrets and bombs come
+  later.
+- Multi-engine aircraft, jet and rocket engines, and tricycle landing gear.
+- 32 new gun types, from the ShKAS to the BK 7,5.
+- Optional: the original aircraft models from your own IL-2 Sturmovik 1946 install (menu →
+  Aircraft models). They stay on your computer and are never shared; nothing of IL-2 is
+  shipped.
+- Aircraft lists can be filtered by nation and are sorted by year.
+- Bots climb only as steeply as their airspeed allows.
+
 ## 0.11.0 (2026-11-30)
 
 - **Plane elo** replaces battle ratings: every aircraft has a plane elo from 0 to 100

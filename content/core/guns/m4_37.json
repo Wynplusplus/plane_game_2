@@ -1,0 +1,13 @@
+{
+	"_about": "M4 37 mm. A: M4, ~150 rpm, 610 m/s; drag and damage are estimates (C).",
+	"name": "M4 37 mm",
+	"group": "cannon",
+	"caliber": 37.0,
+	"muzzle_velocity": 610,
+	"rpm": 150,
+	"mass": 0.608,
+	"cd": 0.42,
+	"damage": 70,
+	"he": 50,
+	"tracer_every": 2
+}

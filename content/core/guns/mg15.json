@@ -1,0 +1,13 @@
+{
+	"_about": "MG 15 7.92 mm. A: MG 15 (flexible, nose); drag and damage are estimates (C).",
+	"name": "MG 15 7.92 mm",
+	"group": "mg",
+	"caliber": 7.92,
+	"muzzle_velocity": 755,
+	"rpm": 1000,
+	"mass": 0.0115,
+	"cd": 0.3,
+	"damage": 5,
+	"he": 0,
+	"tracer_every": 5
+}

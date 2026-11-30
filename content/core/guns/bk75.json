@@ -1,0 +1,13 @@
+{
+	"_about": "BK 7,5 75 mm. A: BK 7,5 (Pak 40 derived), ~40 rpm; drag and damage are estimates (C).",
+	"name": "BK 7,5 75 mm",
+	"group": "cannon",
+	"caliber": 75.0,
+	"muzzle_velocity": 933,
+	"rpm": 40,
+	"mass": 3.2,
+	"cd": 0.4,
+	"damage": 300,
+	"he": 150,
+	"tracer_every": 1
+}

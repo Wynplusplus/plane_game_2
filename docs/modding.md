@@ -28,7 +28,7 @@ mypack/
 ```
 
 Ids are identifiers: letters, digits and `_`. They must be unique across all loaded packs.
-Limits: 256 files, 32 MB per pack, 512 KB per JSON file, and heightmaps of up to 1025×1025
+Limits: 1024 files, 32 MB per pack, 512 KB per JSON file, and heightmaps of up to 1025×1025
 pixels.
 
 Keys that start with `_` are comments: `"_about"` for a description, and `"_notes"` for a
@@ -50,6 +50,15 @@ fields are errors. Allowed ranges are in `AircraftSpec.LIMITS`.
   Gun ids are the built-in ones (`hispano_20`, `browning_303`, `mg151_20`, `mg17`, `m2_50`)
   or any gun type from a loaded pack (core adds `mg_ff_m`).
 - `paint`: `"#rrggbb"`. The model is built from the numbers (`ModelBuilder`).
+- `engine_count` (1–6) and `engine_span` (m between the outer engines), and `engine_kind`
+  (`piston`, `jet` or `rocket`). For jets and rockets the power tables hold static thrust
+  in kgf per engine instead of hp.
+- `nose_gear`: tricycle gear. The main wheels go behind the CG (`main_gear_z` > 0).
+- `nation`, `year`: used to sort and filter the aircraft lists.
+- `plane_elo` (0–100): the matchmaking value. Rough scale: biplanes 5–15, early war 15–35,
+  mid war 35–60, late war 60–85, jets 85–100.
+- `il2_class`: optional, the matching IL-2 1946 class name. Models the player imported from
+  their own install are then shown for this aircraft.
 - `ref_*`: the reference performance. Run `tools/tune_drag.gd -- <id>` to get the
   `fuselage_cda` that gives the reference top speed, and `tools/perf_report.gd -- <id>` to
   see speed and climb at several altitudes.

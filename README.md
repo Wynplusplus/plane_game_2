@@ -6,8 +6,9 @@ servers can add their own aircraft and maps.
 
 ![Battle over the Alpine Valley map](docs/screenshots/battle.png)
 
-- Five aircraft (Spitfire Mk Vb, Hurricane Mk IIC, Bf 109 F-4, Fw 190 A-4, P-51D) on a
-  full aerodynamic model, tuned to published performance figures.
+- 243 aircraft from biplanes to jets: every flyable type of IL-2 Sturmovik 1946 (from
+  public data). Single- and multi-engine aircraft, jets and rocket fighters fly on a full
+  aerodynamic model, each tuned to its published top speed.
 - Mouse aim: you point and an instructor flies the aircraft there. Or fly it directly with
   keys, gamepad or HOTAS.
 - Battles of two teams with one life per match, tickets, ground targets, enemy markers at

@@ -1,0 +1,13 @@
+{
+	"_about": "Hispano Mk V 20 mm. A: Hispano Mk V, ~750 rpm, 840 m/s; drag and damage are estimates (C).",
+	"name": "Hispano Mk V 20 mm",
+	"group": "cannon",
+	"caliber": 20.0,
+	"muzzle_velocity": 840,
+	"rpm": 750,
+	"mass": 0.13,
+	"cd": 0.35,
+	"damage": 27,
+	"he": 22,
+	"tracer_every": 3
+}

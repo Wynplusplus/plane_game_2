@@ -1,5 +1,23 @@
 # Progress
 
+## 2026-11-30 · The IL-2 1946 roster (240 types)
+- `tools/roster/`: a table of approximate public figures per aircraft family and variant
+  (`aircraft_table.py`), 32 gun types (`guns.py`), and a generator (`build_roster.py`).
+  Geometry the public figures lack comes from rules of thumb (C); drag areas are tuned to
+  the reference top speeds (T, `tune_drag.gd --write`). Plane elo seeds come from speed,
+  climb, wing loading and firepower. 240 of the 241 flyable IL-2 classes are covered (not
+  the Fw 190 A-8 Mistel composite); 3 AI-only classes are kept.
+- Aircraft systems: 1–6 engines across the span, `piston`/`jet`/`rocket` engines (thrust
+  tables in kgf), tricycle gear with nose-wheel steering, nacelles and propellers per
+  engine on the placeholder models, `nation` and `year` for the lists.
+- Checks: the representative sample (21 types incl. biplane, twins, four-engine, jet,
+  rocket) passes the top-speed (all within 0.2 % except the U-2 at +3 %, under 5 km/h) and climb tests,
+  and the low-speed stability test; `tools/roster_check.gd` flies all 238 generated types
+  with bots: no crash, NaN or altitude loss.
+- Known gaps: rocket aircraft and light trainers don't reach their quoted climb in this
+  model (excluded from the climb test); the figures are approximate (TODO-verify per
+  aircraft); bombers have forward guns only.
+
 ## 2026-11-30 · Official server live; models from the player's IL-2 1946 install
 - The official server runs at 77.42.18.89: the matchmaker on :8090 and 2 battle servers,
   set up with `deploy/install.sh` (one command, re-run to update). A live test client

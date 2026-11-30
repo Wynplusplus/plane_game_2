@@ -43,8 +43,8 @@ static func get_preset(id: String) -> Dictionary:
 
 ## Allowed ranges for pack-defined guns: [min, max] per field.
 const FIELD_LIMITS := {
-	"caliber": [5.0, 40.0], "muzzle_velocity": [300.0, 1200.0], "rpm": [60.0, 2000.0],
-	"mass": [0.003, 1.0], "cd": [0.1, 1.0], "damage": [0.0, 200.0], "he": [0.0, 300.0],
+	"caliber": [5.0, 80.0], "muzzle_velocity": [300.0, 1200.0], "rpm": [20.0, 2000.0],
+	"mass": [0.003, 4.0], "cd": [0.1, 1.0], "damage": [0.0, 400.0], "he": [0.0, 400.0],
 	"tracer_every": [0, 20],
 }
 

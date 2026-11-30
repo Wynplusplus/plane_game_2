@@ -1,0 +1,13 @@
+{
+	"_about": "UBS 12.7 mm. A: UB, ~1000 rpm (synchronised less), 850 m/s, 48 g; drag and damage are estimates (C).",
+	"name": "UBS 12.7 mm",
+	"group": "mg",
+	"caliber": 12.7,
+	"muzzle_velocity": 850,
+	"rpm": 1000,
+	"mass": 0.048,
+	"cd": 0.3,
+	"damage": 14,
+	"he": 2,
+	"tracer_every": 4
+}

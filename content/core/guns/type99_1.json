@@ -1,0 +1,13 @@
+{
+	"_about": "Type 99-1 20 mm. A: Type 99 Mk 1, ~520 rpm, 600 m/s; drag and damage are estimates (C).",
+	"name": "Type 99-1 20 mm",
+	"group": "cannon",
+	"caliber": 20.0,
+	"muzzle_velocity": 600,
+	"rpm": 520,
+	"mass": 0.128,
+	"cd": 0.4,
+	"damage": 18,
+	"he": 22,
+	"tracer_every": 3
+}

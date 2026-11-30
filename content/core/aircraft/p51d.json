@@ -2,6 +2,8 @@
 	"_about": "North American P-51D Mustang (Packard V-1650-7).\n\nConfidence: A = published figure, B = derived, C = engineering estimate, T = tuned.\nPublic references: general histories and the Wikipedia article \"North American P-51\nMustang\" (dimensions, weights, performance). TODO-verify against flight test reports.",
 	"id": "p51d",
 	"display_name": "P-51D Mustang",
+	"nation": "USA",
+	"year": 1944,
 	"mass": 4175.0,
 	"gyration_radii": [0.38, 0.39, 0.25],
 	"length": 9.83,

@@ -1,0 +1,13 @@
+{
+	"_about": "Ho-5 20 mm. A: Ho-5, ~850 rpm, 750 m/s; drag and damage are estimates (C).",
+	"name": "Ho-5 20 mm",
+	"group": "cannon",
+	"caliber": 20.0,
+	"muzzle_velocity": 750,
+	"rpm": 850,
+	"mass": 0.079,
+	"cd": 0.38,
+	"damage": 14,
+	"he": 18,
+	"tracer_every": 3
+}

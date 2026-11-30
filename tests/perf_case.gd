@@ -58,7 +58,12 @@ func top_speed(spec: AircraftSpec, alt: float, throttle: float, guess: float) ->
 func best_climb(spec: AircraftSpec, alt: float, throttle: float) -> Vector2:
 	var best := Vector2(-INF, 0)
 	var sigma: float = tree.root.get_node("AeroUnits").get_density_at_altitude(alt) / 1.225
-	for ias_kmh in range(220, 381, 20):
+	# Scan from ~1.3x the stall speed to 85 % of the top speed (as IAS), 12 points.
+	var stall := sqrt(2.0 * spec.mass * 9.81 / (1.225 * spec.wing_area * spec.wing_cl_max))
+	var lo_kmh := maxf(100.0, stall * 1.25 * 3.6)
+	var hi_kmh := maxf(lo_kmh + 40.0, minf(spec.ref_top_speed_kmh * 0.85 * sqrt(sigma), 750.0))
+	for k in 12:
+		var ias_kmh := lerpf(lo_kmh, hi_kmh, k / 11.0)
 		var tas := ias_kmh / 3.6 / sqrt(sigma)
 		var ps: float = await excess_power(spec, alt, tas, throttle)
 		if ps > best.x:

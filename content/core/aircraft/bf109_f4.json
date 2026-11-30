@@ -2,6 +2,8 @@
 	"_about": "Messerschmitt Bf 109 F-4 (DB 601E).\n\nConfidence: A = published figure, B = derived, C = engineering estimate, T = tuned.\nPublic references: general histories and the Wikipedia article \"Messerschmitt Bf 109\nvariants\". Values marked TODO-verify need checking against period test reports.",
 	"id": "bf109_f4",
 	"display_name": "Bf 109 F-4",
+	"nation": "Germany",
+	"year": 1941,
 	"mass": 2890.0,
 	"gyration_radii": [0.38, 0.39, 0.25],
 	"length": 8.94,

@@ -1,0 +1,13 @@
+{
+	"_about": "NS-37 37 mm. A: NS-37, ~250 rpm, 900 m/s, 735 g; drag and damage are estimates (C).",
+	"name": "NS-37 37 mm",
+	"group": "cannon",
+	"caliber": 37.0,
+	"muzzle_velocity": 900,
+	"rpm": 250,
+	"mass": 0.735,
+	"cd": 0.4,
+	"damage": 90,
+	"he": 60,
+	"tracer_every": 2
+}

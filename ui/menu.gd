@@ -168,6 +168,52 @@ func _main_page() -> Control:
 	box.add_child(_button("Quit", func(): get_tree().quit()))
 	return box
 
+static var _aircraft_rows: Array = []   # [id, name, nation, year, elo], sorted
+
+static func aircraft_rows() -> Array:
+	if _aircraft_rows.is_empty():
+		for id: String in Content.aircraft_ids():
+			var sp := Content.aircraft(id)
+			_aircraft_rows.append([id, sp.display_name, sp.nation if sp.nation != "" else "Other", sp.year, sp.plane_elo])
+		_aircraft_rows.sort_custom(func(a, b): return [a[2], a[3], a[1]] < [b[2], b[3], b[1]])
+	return _aircraft_rows
+
+## A nation filter and a scrollable list of aircraft (year, plane elo); calls `on_pick(id)`.
+func _aircraft_picker(on_pick: Callable, size: Vector2, selected := "") -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var nation := OptionButton.new()
+	var nations: Array[String] = ["All nations"]
+	for r: Array in aircraft_rows():
+		if not r[2] in nations:
+			nations.append(r[2])
+	for n in nations:
+		nation.add_item(n)
+	box.add_child(nation)
+	var items := ItemList.new()
+	items.custom_minimum_size = size
+	items.add_theme_font_size_override("font_size", 15)
+	box.add_child(items)
+	var shown: Array = []
+	var fill := func():
+		items.clear()
+		shown.clear()
+		var want: String = nations[nation.selected]
+		for r: Array in aircraft_rows():
+			if want != "All nations" and r[2] != want:
+				continue
+			var elo := int(official_elo.get(r[0], r[4]))
+			var i := items.add_item("%s   %d   elo %d" % [r[1], r[3], elo])
+			items.set_item_tooltip(i, "%s, %d" % [r[2], r[3]])
+			shown.append(r[0])
+			if r[0] == selected:
+				items.select(i)
+	nation.item_selected.connect(func(_i): fill.call())
+	items.item_selected.connect(func(i: int): on_pick.call(shown[i]))
+	fill.call()
+	box.set_meta("refresh", fill)
+	return box
+
 ## Official battles: matchmaking by plane elo on the official servers.
 func _official_page() -> Control:
 	var p := _panel(Rect2(300, 130, 900, 560))
@@ -180,11 +226,10 @@ func _official_page() -> Control:
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.custom_minimum_size = Vector2(440, 0)
 	left.add_child(intro)
-	for id: String in Content.aircraft_ids():
-		var b := _button("", func(): _pick_official(id))
-		b.toggle_mode = true
-		_official_buttons[id] = b
-		left.add_child(b)
+	_official_picker = _aircraft_picker(func(id): _pick_official(id), Vector2(460, 330), _settings.battle.get("aircraft", ""))
+	left.add_child(_official_picker)
+	_official_choice = _label("", 16)
+	left.add_child(_official_choice)
 	cols.add_child(left)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
@@ -251,11 +296,11 @@ func _pick_official(id: String) -> void:
 	_refresh_official()
 
 func _refresh_official() -> void:
-	for id: String in _official_buttons:
-		var spec := Content.aircraft(id)
-		var b: Button = _official_buttons[id]
-		b.text = "%s   plane elo %d" % [spec.display_name, int(official_elo.get(id, spec.plane_elo))]
-		b.button_pressed = id == _official_pick
+	if _official_picker:
+		(_official_picker.get_meta("refresh") as Callable).call()
+	if _official_choice:
+		var spec := Content.aircraft(_official_pick)
+		_official_choice.text = "Flying: %s (plane elo %d)" % [spec.display_name, int(official_elo.get(_official_pick, spec.plane_elo))]
 
 ## Imports aircraft models from the player's own IL-2 Sturmovik 1946 install.
 func _models_page() -> Control:
@@ -350,14 +395,11 @@ func _hangar_page() -> Control:
 	var page := Control.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Aircraft list.
+	# Aircraft list: filtered by nation, sorted by year.
 	var list := VBoxContainer.new()
-	list.position = Vector2(56, 180)
+	list.position = Vector2(56, 150)
 	list.add_theme_constant_override("separation", 8)
-	for id: String in Content.aircraft_ids():
-		var spec := _spec(id)
-		list.add_child(_button(spec.display_name, func(): _select(id)))
-	list.add_child(Control.new())
+	list.add_child(_aircraft_picker(func(id): _select(id), Vector2(270, 470), _selected))
 	list.add_child(_button("Back", func(): _show("main")))
 	page.add_child(list)
 	# 3D preview.
@@ -526,7 +568,8 @@ static var _auto_queued := false
 var _queue: OfficialQueue
 var _official_status: Label
 var _official_pick := ""
-var _official_buttons: Dictionary = {}
+var _official_picker: Control
+var _official_choice: Label
 var _browser: ServerBrowser
 var _server_list: ItemList
 var _servers: Array = []

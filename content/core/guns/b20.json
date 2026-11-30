@@ -1,0 +1,13 @@
+{
+	"_about": "B-20 20 mm. A: Berezin B-20, ~800 rpm; drag and damage are estimates (C).",
+	"name": "B-20 20 mm",
+	"group": "cannon",
+	"caliber": 20.0,
+	"muzzle_velocity": 800,
+	"rpm": 800,
+	"mass": 0.096,
+	"cd": 0.38,
+	"damage": 18,
+	"he": 24,
+	"tracer_every": 3
+}

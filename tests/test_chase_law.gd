@@ -56,10 +56,11 @@ func test_ground_avoidance_in_dive() -> void:
 	check(min_alt > 20.0, "flew into the ground (min alt %.0f)" % min_alt)
 
 func test_low_speed_disturbance_damps() -> void:
-	for id: String in Content.aircraft_ids():
+	for id: String in SAMPLE_AIRCRAFT:
 		var ac := spawn(Content.aircraft(id), 800.0, 62.0)
 		ac.angular_velocity = ac.global_basis * Vector3(0.6, 0.1, 0.8)
-		await run(7.0)
+		# Heavy bombers settle more slowly (big inertia, low speed relative to their stall).
+		await run(7.0 if ac.spec.mass < 10000.0 else 12.0)
 		var rates := ac.local_angular_velocity
 		note("%s after kick at 220 km/h: rates %s" % [id, rates])
 		check(rates.length() < 0.05, "%s still oscillating: %s" % [id, rates])

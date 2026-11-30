@@ -165,9 +165,11 @@ func _check_repair(ac: Aircraft, delta: float) -> void:
 			ac.damage.repair()
 			ac.weapons.rearm()
 			ac.fuel = 1.0
-			ac.engine.wear = 0.0
-			ac.engine.running = true
-			ac.engine.temperature = 80.0
+			for e in ac.engines:
+				e.wear = 0.0
+				e.running = true
+				e.temperature = 80.0
+				e.power_scale = 1.0
 			_repair[ac] = -INF  # done until the aircraft leaves
 			repaired.emit(ac)
 	else:
