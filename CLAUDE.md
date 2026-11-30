@@ -16,8 +16,9 @@ Physics addon. Plan and milestones: `docs/plan.md` (M0–M9, done) and `docs/rel
   (`content/<pack>/`, loaded and validated by `Content`; format in `docs/modding.md`), so
   servers can send them to clients safely. Every number carries a confidence tag in the
   file's `"_notes"`: A published, B derived, C estimate, T tuned.
-- `Content.reload_packs()`, never `Content.reload()` (that is `Script.reload()` and wipes
-  the registry).
+- Never name a static function `reload()` or call `SomeClass.reload()` on a class_name script:
+  that is `Script.reload()`, which recompiles the class and wipes its static data. Use
+  `Content.reload_packs()` and `ImportedModels.reload_index()`.
 - Aircraft are driven only through `Aircraft.pilot` (`PilotInput`): player, bots and network
   peers use the same path.
 - Axes: -Z forward, +Y up, +X right. Control signs: +pitch nose up, +yaw nose left,

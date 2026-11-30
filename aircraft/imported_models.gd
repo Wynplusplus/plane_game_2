@@ -8,17 +8,25 @@ extends RefCounted
 ## index.json (written by the exporter): {"aircraft": [{"class", "name", "file", "flyable",
 ## "nodes", "hooks"}, ...]}. Models are glTF with -Z forward and +Y up (our axes).
 
-const DIR := "user://il2_models"
+const DEFAULT_DIR := "user://il2_models"
+## Where the models are: DEFAULT_DIR unless a test sets `override_dir` (a static var with an
+## initializer would be reset on first use, so the override starts empty).
+static var override_dir: String
+
+static func folder() -> String:
+	return override_dir if override_dir != "" else DEFAULT_DIR
 
 static var _index: Dictionary = {}       # class (lower case) -> entry
 static var _loaded := false
-static var _states: Dictionary = {}      # file -> GLTFState (parsed once, instanced many times)
+## file -> PackedScene. A GLTFState can only generate its scene once (a second call returns
+## empty nodes), so the first scene is packed and every aircraft instances a copy.
+static var _scenes: Dictionary = {}
 
-static func reload() -> void:
+static func reload_index() -> void:
 	_index.clear()
-	_states.clear()
+	_scenes.clear()
 	_loaded = true
-	var text := FileAccess.get_file_as_string(DIR.path_join("index.json"))
+	var text := FileAccess.get_file_as_string(folder().path_join("index.json"))
 	if text == "":
 		return
 	var d: Variant = JSON.parse_string(text)
@@ -33,7 +41,7 @@ static func reload() -> void:
 
 static func count() -> int:
 	if not _loaded:
-		reload()
+		reload_index()
 	return _index.size()
 
 static func enabled() -> bool:
@@ -44,7 +52,7 @@ static func has_model(il2_class: String) -> bool:
 	if il2_class == "":
 		return false
 	if not _loaded:
-		reload()
+		reload_index()
 	return _index.has(il2_class.to_lower())
 
 ## A fresh instance of the imported model, or null (missing or unreadable file).
@@ -52,18 +60,33 @@ static func instantiate(il2_class: String) -> Node3D:
 	if not has_model(il2_class):
 		return null
 	var file: String = _index[il2_class.to_lower()].file
-	var path := DIR.path_join(file)
-	var doc := GLTFDocument.new()
-	var state: GLTFState = _states.get(file)
-	if state == null:
-		state = GLTFState.new()
+	var packed: PackedScene = _scenes.get(file)
+	if packed == null:
+		var path := folder().path_join(file)
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
 		if doc.append_from_file(path, state) != OK:
 			push_warning("imported models: cannot read " + path)
 			_index.erase(il2_class.to_lower())
 			return null
-		_states[file] = state
-	var scene := doc.generate_scene(state) as Node3D
-	return scene
+		var scene := doc.generate_scene(state)
+		if scene == null:
+			_index.erase(il2_class.to_lower())
+			return null
+		_own(scene, scene)
+		packed = PackedScene.new()
+		if packed.pack(scene) != OK:
+			scene.free()
+			_index.erase(il2_class.to_lower())
+			return null
+		scene.free()
+		_scenes[file] = packed
+	return packed.instantiate() as Node3D
+
+static func _own(n: Node, owner: Node) -> void:
+	for c in n.get_children():
+		c.owner = owner
+		_own(c, owner)
 
 ## The propeller nodes of an imported model (Prop1_D0, Prop2_D0, ...): they turn about their
 ## local X axis (the game's forward axis before the export's axis conversion).
@@ -72,18 +95,26 @@ static func propellers(model: Node) -> Array[Node3D]:
 	_collect(model, out)
 	return out
 
-static func _collect(n: Node, out: Array[Node3D]) -> void:
+static func _collect(n: Node, out: Array[Node3D], discs := false) -> void:
 	var nm := String(n.name).to_lower()
-	if n is Node3D and nm.begins_with("prop") and not nm.begins_with("proprot") and nm.ends_with("_d0"):
+	if n is Node3D and nm.ends_with("_d0") and (nm.begins_with("proprot") if discs else (nm.begins_with("prop") and not nm.begins_with("proprot"))):
 		out.append(n)
 	for c in n.get_children():
-		_collect(c, out)
+		_collect(c, out, discs)
+
+## The spinning-propeller discs (PropRot1_D0, ...): shown instead of the blades at speed.
+static func propeller_discs(model: Node) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	_collect(model, out, true)
+	for d in out:
+		d.visible = false
+	return out
 
 ## Removes all imported models.
 static func remove_all() -> void:
-	if not DirAccess.dir_exists_absolute(DIR):
-		reload()
+	if not DirAccess.dir_exists_absolute(folder()):
+		reload_index()
 		return
-	for f in DirAccess.get_files_at(DIR):
-		DirAccess.remove_absolute(DIR.path_join(f))
-	reload()
+	for f in DirAccess.get_files_at(folder()):
+		DirAccess.remove_absolute(folder().path_join(f))
+	reload_index()

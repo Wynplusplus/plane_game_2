@@ -18,6 +18,15 @@ var pauses_game := true
 var _settings: Node
 var rig: MouseAimRig
 var _title: Label
+var _extra: VBoxContainer
+var _pending: Array = []
+
+## An extra button for the scene (e.g. free flight's "Change aircraft").
+func add_button(text: String, cb: Callable) -> void:
+	if _extra == null:
+		_pending.append([text, cb])
+	else:
+		_extra.add_child(_button(text, cb))
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -51,8 +60,11 @@ func _ready() -> void:
 		left.add_child(_slider("Mouse sensitivity", 0.3, 3.0, _settings.mouse_sensitivity, func(v): _settings.mouse_sensitivity = v))
 		left.add_child(_slider("Field of view", 55.0, 90.0, _settings.fov, func(v): _settings.fov = v; if rig: rig.camera.fov = v))
 		left.add_child(_slider("Volume", 0.0, 1.0, _settings.master_volume, func(v): _settings.master_volume = v; _settings.apply()))
+	_extra = VBoxContainer.new()
+	_extra.add_theme_constant_override("separation", 8)
+	left.add_child(_extra)
 	left.add_child(Control.new())
-	left.add_child(_button("Leave battle", func(): leave_requested.emit()))
+	left.add_child(_button("Leave", func(): leave_requested.emit()))
 	cols.add_child(left)
 	var right := VBoxContainer.new()
 	var h := Label.new()
@@ -75,6 +87,9 @@ func _ready() -> void:
 		grid.add_child(keys)
 	right.add_child(grid)
 	cols.add_child(right)
+	for p in _pending:
+		_extra.add_child(_button(p[0], p[1]))
+	_pending.clear()
 	hide()
 
 func open() -> void:

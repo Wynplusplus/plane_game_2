@@ -18,6 +18,7 @@ var fuselage_drag: ParasiteDrag3D
 var surfaces: Dictionary = {}
 var visual: Node3D
 var _propellers: Array[Node3D] = []
+var _prop_discs: Array[Node3D] = []
 var _prop_axis := Vector3.FORWARD
 var weapons: Weapons
 var damage: DamageModel
@@ -171,9 +172,17 @@ func _physics_process(delta: float) -> void:
 	if is_finite(felt):
 		g_load = lerpf(g_load, felt, 0.15)
 	var spin := minf(engine.throttle, 1.0) * 60.0 * delta + 5.0 * delta
+	# At speed the blades would strobe: imported models swap in their blurred disc.
+	var fast := not _prop_discs.is_empty() and engine.running and engine.throttle > 0.3
 	for p in _propellers:
 		if is_instance_valid(p):
+			# Only the blades' own geometry fades: the disc is the blades' child node.
+			if p is GeometryInstance3D and not _prop_discs.is_empty():
+				(p as GeometryInstance3D).transparency = 1.0 if fast else 0.0
 			p.rotate_object_local(_prop_axis, spin)
+	for d in _prop_discs:
+		if is_instance_valid(d):
+			d.visible = fast
 
 # --- construction -----------------------------------------------------------------------
 
@@ -385,4 +394,5 @@ func _build_visual() -> void:
 	visual = ModelBuilder.build(spec)
 	add_child(visual)
 	_propellers.assign(visual.get_meta("propellers", []))
+	_prop_discs.assign(visual.get_meta("prop_discs", []))
 	_prop_axis = visual.get_meta("prop_axis", Vector3.FORWARD)

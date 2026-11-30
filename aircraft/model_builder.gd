@@ -21,6 +21,7 @@ static func build(spec: AircraftSpec) -> Node3D:
 			root.name = "Visual"
 			root.add_child(model)
 			root.set_meta("propellers", ImportedModels.propellers(model))
+			root.set_meta("prop_discs", ImportedModels.propeller_discs(model))
 			root.set_meta("prop_axis", Vector3.RIGHT)
 			root.set_meta("imported", true)
 			return root

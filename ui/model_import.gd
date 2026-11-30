@@ -10,11 +10,11 @@ extends Node
 signal progress(text: String, count: int)
 signal finished(ok: bool, text: String)
 
-const TOOL_VERSION := "tools-v0.2.0"
+const TOOL_VERSION := "tools-v0.3.0"
 const TOOL_BASE := "https://github.com/Wynplusplus/open1946_enhanced/releases/download/"
 const TOOLS := {
-	"Linux": {"file": "il2-linux-x86_64", "sha256": "6c86a49062af01d02f8c2544202120f3d76703f1e4f9ac69c557968bec7b65df"},
-	"Windows": {"file": "il2-windows-x86_64.exe", "sha256": "8c573b04dab1be6d4fc682753fd392e6ee740d0127497b2094ac20061db2c6ce"},
+	"Linux": {"file": "il2-linux-x86_64", "sha256": "73d625825eebe24521a0ed348aeeb13c3f79fefa450d69eeaf42b74c581591c2"},
+	"Windows": {"file": "il2-windows-x86_64.exe", "sha256": "b77e943a10e773dee56d19ea145ce0ab0262c5b6b92ce01766e27f638bbe6630"},
 }
 const TOOL_DIR := "user://tools"
 
@@ -111,7 +111,7 @@ func run(install: String) -> void:
 		finished.emit(false, "The importer is missing; download it first.")
 		return
 	ImportedModels.remove_all()
-	var out := ProjectSettings.globalize_path(ImportedModels.DIR)
+	var out := ProjectSettings.globalize_path(ImportedModels.folder())
 	DirAccess.make_dir_recursive_absolute(out)
 	# Exactly the classes the game's aircraft name (including ones only AI flies in the
 	# player's IL-2 version, and aircraft from content packs).
@@ -145,7 +145,7 @@ func _process(_delta: float) -> void:
 		_read(_pipe)
 		var code := OS.get_process_exit_code(_pid)
 		_pid = -1
-		ImportedModels.reload()
+		ImportedModels.reload_index()
 		var n := ImportedModels.count()
 		if code == 0 and n > 0:
 			finished.emit(true, "Imported %d aircraft models." % n)

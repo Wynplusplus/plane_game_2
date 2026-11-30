@@ -1,6 +1,6 @@
 extends Node
 ## Free flight test: one aircraft in the air over flat ground.
-## 1-9 pick the aircraft, R resets (repaired, rearmed), T spawns a target drone 600 m
+## The aircraft comes from the menu's free-flight page (Esc → Change aircraft); R resets (repaired, rearmed), T spawns a target drone 600 m
 ## ahead, M toggles mouse aim / direct, V toggles camera, F3 debug, Esc menu.
 
 const SPAWN_ALT := 1500.0
@@ -19,8 +19,14 @@ var pause: PauseMenu
 static func load_spec(id: String) -> AircraftSpec:
 	return Content.aircraft(id)
 
+## Aircraft and map chosen on the menu's free-flight page.
+static var config: Dictionary = {}
+
 func _ready() -> void:
-	var id: String = Content.aircraft_ids()[0]
+	var settings: Node = get_node_or_null("/root/Settings")
+	var id: String = config.get("aircraft", settings.battle.get("aircraft", "") if settings else "")
+	if not Content.has_aircraft(id):
+		id = "spitfire_mk5" if Content.has_aircraft("spitfire_mk5") else Content.aircraft_ids()[0]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--aircraft="):
 			id = arg.trim_prefix("--aircraft=")
@@ -29,7 +35,9 @@ func _ready() -> void:
 	if "--flat" in OS.get_cmdline_user_args():
 		world = FlatWorld.new()
 	else:
-		var map_id := "coast"
+		var map_id: String = config.get("map", settings.battle.get("map", "coast") if settings else "coast")
+		if not Content.has_map(map_id):
+			map_id = "coast"
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--map="):
 				map_id = arg.trim_prefix("--map=")
@@ -49,6 +57,10 @@ func _ready() -> void:
 	pause.rig = rig
 	pause.leave_requested.connect(func():
 		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	pause.add_button("Change aircraft", func():
+		get_tree().paused = false
+		load("res://ui/menu.gd").return_page = "freeflight"
 		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
 	layer.add_child(pause)
 	recorder = FlightRecorder.new()
@@ -89,8 +101,8 @@ func _on_player_crash(_a: Aircraft, speed: float) -> void:
 	controller.throttle = 0.0
 
 func _spawn_target(distance := 600.0) -> void:
-	var ids := Content.aircraft_ids()
-	var t := Aircraft.create(load_spec(ids[(ids.find(spec.id) + 1) % ids.size()]))
+	# A drone of the same type as the player's aircraft.
+	var t := Aircraft.create(load_spec(spec.id))
 	t.name = "target_%d" % targets.size()
 	t.team = 1
 	t.ground_height_func = world.ground_height
@@ -152,9 +164,3 @@ func _unhandled_input(event: InputEvent) -> void:
 		var path := recorder.save()
 		print("flight recording saved: ", path)
 		hud.flash("Recording saved" if path != "" else "Recording FAILED")
-	elif event is InputEventKey and event.pressed and not event.echo:
-		var index: int = event.physical_keycode - KEY_1
-		var ids := Content.aircraft_ids()
-		if index >= 0 and index < ids.size():
-			spec = load_spec(ids[index])
-			_spawn()

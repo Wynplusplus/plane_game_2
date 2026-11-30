@@ -69,6 +69,7 @@ func _ready() -> void:
 	_pages.welcome = _welcome_page()
 	_pages.official = _official_page()
 	_pages.models = _models_page()
+	_pages.freeflight = _freeflight_page()
 	for p in _pages.values():
 		add_child(p)
 	_show("main" if _settings.first_run_done or DisplayServer.get_name() == "headless" else "welcome")
@@ -161,7 +162,7 @@ func _main_page() -> Control:
 	box.add_child(_button("Multiplayer", func(): _show("multiplayer")))
 	box.add_child(_button("Training", _training))
 	box.add_child(_button("Watch last replay", func(): _start_battle("replay")))
-	box.add_child(_button("Free flight", _free_flight))
+	box.add_child(_button("Free flight", func(): _show("freeflight")))
 	box.add_child(_button("Aircraft models", func(): _show("models")))
 	box.add_child(_button("Settings", func(): _show("settings")))
 	box.add_child(_button("Key bindings", func(): _show("bindings")))
@@ -208,6 +209,7 @@ func _aircraft_picker(on_pick: Callable, size: Vector2, selected := "") -> Contr
 			shown.append(r[0])
 			if r[0] == selected:
 				items.select(i)
+		items.ensure_current_is_visible.call_deferred()
 	nation.item_selected.connect(func(_i): fill.call())
 	items.item_selected.connect(func(i: int): on_pick.call(shown[i]))
 	fill.call()
@@ -742,5 +744,42 @@ func _start_battle(mode := "offline", password := "") -> void:
 	battle.config.password = password
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")
 
+## Free flight: pick an aircraft and a map, then fly alone (T spawns a target drone).
+func _freeflight_page() -> Control:
+	var p := _panel(Rect2(300, 130, 900, 560))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	var left := VBoxContainer.new()
+	left.add_child(_label("Free flight", 22))
+	var choice := _label("", 16)
+	var pick := func(id: String):
+		_settings.battle.aircraft = id
+		choice.text = "Flying: " + Content.aircraft(id).display_name
+	left.add_child(_aircraft_picker(pick, Vector2(460, 380), _settings.battle.get("aircraft", "")))
+	left.add_child(choice)
+	cols.add_child(left)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 10)
+	right.custom_minimum_size = Vector2(340, 0)
+	right.add_child(_label("Map", 15))
+	var maps := OptionButton.new()
+	var map_ids := Content.map_ids()
+	for id: String in map_ids:
+		maps.add_item(Content.map(id).display_name)
+	maps.selected = maxi(0, map_ids.find(_settings.battle.get("map", "coast")))
+	maps.item_selected.connect(func(i): _settings.battle.map = map_ids[i])
+	right.add_child(maps)
+	var help := _label("In the air: T spawns a target drone, R starts again, Esc for the menu (change aircraft there).", 14)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size = Vector2(320, 0)
+	right.add_child(help)
+	right.add_child(_button("Fly", _free_flight))
+	right.add_child(_button("Back", func(): _show("main")))
+	cols.add_child(right)
+	p.add_child(cols)
+	pick.call(_settings.battle.get("aircraft", "spitfire_mk5") if Content.has_aircraft(_settings.battle.get("aircraft", "")) else "spitfire_mk5")
+	return p
+
 func _free_flight() -> void:
+	_settings.save_settings()
 	get_tree().change_scene_to_file("res://scenes/test_flight.tscn")

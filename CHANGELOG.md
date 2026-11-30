@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.2 (2026-11-30)
+
+- Imported models: in battles only the first aircraft of each type showed its model; every
+  copy does now.
+- Imported propellers show their blurred spinning disc at speed instead of strobing
+  blades, and national markings no longer flicker against the skin (OpenIL2 tools 0.3.0).
+  Run Aircraft models → Import models again to get both.
+- Free flight has its own page: pick the aircraft (by nation, sorted by year) and the map.
+  In the air, Esc → Change aircraft. The number keys no longer switch aircraft, and the
+  target drone (T) is the same type as yours.
+
 ## 0.12.1 (2026-11-30)
 
 - Imported IL-2 models: about 70 aircraft (most Japanese and US Navy types, and others)
