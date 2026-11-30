@@ -88,12 +88,33 @@ static func _own(n: Node, owner: Node) -> void:
 		c.owner = owner
 		_own(c, owner)
 
-## The propeller nodes of an imported model (Prop1_D0, Prop2_D0, ...): they turn about their
-## local X axis (the game's forward axis before the export's axis conversion).
+## The propeller nodes of an imported model (Prop1_D0, Prop2_D0, ...). Each gets meta
+## "spin_axis": its rotation axis in its own frame. The nodes' frames differ between models
+## (mostly local Y, sometimes X or Z), but a propeller always turns about the flight direction,
+## so the axis is the local one that points most along the model's nose (-Z).
 static func propellers(model: Node) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	_collect(model, out)
+	for p in out:
+		p.set_meta("spin_axis", spin_axis(p, model))
 	return out
+
+static func spin_axis(prop: Node3D, model: Node) -> Vector3:
+	var b := Basis.IDENTITY
+	var n: Node = prop
+	while n != null and n is Node3D:
+		b = (n as Node3D).transform.basis * b
+		if n == model:
+			break
+		n = n.get_parent()
+	var best := Vector3.RIGHT
+	var best_dot := -1.0
+	for axis: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+		var d := absf((b * axis).normalized().dot(Vector3.FORWARD))
+		if d > best_dot:
+			best_dot = d
+			best = axis
+	return best
 
 static func _collect(n: Node, out: Array[Node3D], discs := false) -> void:
 	var nm := String(n.name).to_lower()

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.7 (2026-11-30)
+
+- Imported propellers spin about the right axis. Each model's propeller nodes have their own
+  frame, so a fixed axis made them tumble sideways; the axis is now worked out per propeller
+  (the one pointing along the nose). All 307 propellers of the 243 models were checked.
+
 ## 0.12.6 (2026-11-30)
 
 - Release builds for 0.12.1, 0.12.3, 0.12.4 and 0.12.5 stopped on intermittent test

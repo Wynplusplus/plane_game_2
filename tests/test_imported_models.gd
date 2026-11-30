@@ -49,7 +49,13 @@ func test_many_copies_of_one_model() -> void:
 				meshes += 1
 		counts.append(meshes)
 		if i == 0:
-			check(ImportedModels.propellers(m).size() == 1 and ImportedModels.propeller_discs(m).size() == 1, "propeller nodes not found")
+			var props := ImportedModels.propellers(m)
+			check(props.size() == 1 and ImportedModels.propeller_discs(m).size() == 1, "propeller nodes not found")
+			if not props.is_empty():
+				var axis: Vector3 = props[0].get_meta("spin_axis")
+				note("spin axis: %s" % axis)
+				# The test model's nodes are unrotated: the flight direction is local Z.
+				check(absf(axis.dot(Vector3.BACK)) > 0.99, "spin axis not along the flight direction: %s" % axis)
 		m.free()
 	note("mesh nodes per copy: %s" % [counts])
 	check(counts == [3, 3, 3], "copies of one model differ: %s" % [counts])

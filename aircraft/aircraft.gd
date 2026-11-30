@@ -184,7 +184,7 @@ func _physics_process(delta: float) -> void:
 			# Only the blades' own geometry fades: the disc is the blades' child node.
 			if p is GeometryInstance3D and not _prop_discs.is_empty():
 				(p as GeometryInstance3D).transparency = 1.0 if fast else 0.0
-			p.rotate_object_local(_prop_axis, spin)
+			p.rotate_object_local(p.get_meta("spin_axis", _prop_axis), spin)
 	for d in _prop_discs:
 		if is_instance_valid(d):
 			d.visible = fast
