@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.1 (2026-11-30)
+
+- Imported IL-2 models: about 70 aircraft (most Japanese and US Navy types, and others)
+  were pink. Their skins sit in a different camouflage folder than the default. The
+  importer (OpenIL2 tools 0.2.0) now tries every season and skips 1×1 placeholder
+  textures.
+- The importer now requests exactly the aircraft the game has, including three that are
+  AI-only in some IL-2 versions (BI-6, D.XXI Danish and Dutch), so they get their models
+  too. Run Aircraft models → Import models again to update.
+
 ## 0.12.0 (2026-11-30)
 
 - **243 aircraft**: every flyable type of IL-2 Sturmovik 1946 (except the Mistel
