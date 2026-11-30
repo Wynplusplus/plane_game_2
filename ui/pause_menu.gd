@@ -30,7 +30,7 @@ func add_button(text: String, cb: Callable) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_settings = get_node_or_null("/root/Settings")
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.45)

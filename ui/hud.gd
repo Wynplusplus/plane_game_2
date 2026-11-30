@@ -100,7 +100,7 @@ func flash(text: String) -> void:
 var _font: Font
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = ThemeDB.fallback_font
 	_settings = get_node_or_null("/root/Settings")
@@ -224,9 +224,10 @@ func _draw() -> void:
 	if controller.mouse_aim and assist.avoiding_ground > 0.0:
 		_text(Vector2(size.x * 0.5 - 50, size.y * 0.62), "PULL UP", COL_WARN, 26)
 	if not controller.mouse_aim:
-		var c := Vector2(size.x - 90, size.y - 90)
+		var c := size - Vector2(90, 180)
 		draw_rect(Rect2(c - Vector2(50, 50), Vector2(100, 100)), Color(1, 1, 1, 0.3), false, 1.0)
 		draw_circle(c + controller.stick * 50.0, 4.0, COL)
+	_draw_controls(assist.control_command)
 	if message != "":
 		_text(Vector2(size.x * 0.5 - 160, size.y * 0.3), message, COL_WARN, 26)
 	_draw_damage(Vector2(70, size.y - 170))
@@ -236,6 +237,25 @@ func _draw() -> void:
 		_draw_match()
 	if Time.get_ticks_msec() < _flash_until:
 		_text(Vector2(size.x * 0.5 - 90, 60), _flash_text, COL, 20)
+
+## Bottom right: the commands going to the control surfaces (after the instructor), -100 ..
+## +100 %. Signs as in the game: + pitch nose up, + roll left, + yaw nose left.
+func _draw_controls(cmd: Vector3) -> void:
+	const BAR := 90.0
+	var x := size.x - 230.0
+	var y := size.y - 78.0
+	for row: Array in [["PITCH", cmd.x, "up", "down"], ["ROLL", cmd.z, "left", "right"], ["YAW", cmd.y, "left", "right"]]:
+		var v := clampf(float(row[1]), -1.0, 1.0)
+		_text(Vector2(x, y), row[0], COL, 15)
+		var mid := Vector2(x + 50.0 + BAR * 0.5, y - 5.0)
+		draw_rect(Rect2(mid - Vector2(BAR * 0.5, 4), Vector2(BAR, 8)), Color(1, 1, 1, 0.25), false, 1.0)
+		draw_line(mid - Vector2(0, 6), mid + Vector2(0, 6), Color(1, 1, 1, 0.5), 1.0)
+		# Roll and yaw: the bar grows towards the side they turn to; pitch: up to the right.
+		var dx := -v * BAR * 0.5 if row[0] != "PITCH" else v * BAR * 0.5
+		draw_rect(Rect2(Vector2(mid.x + minf(dx, 0.0), mid.y - 3), Vector2(absf(dx), 6)), COL)
+		var word: String = row[2] if v > 0.005 else (row[3] if v < -0.005 else "")
+		_text(Vector2(x + 150.0, y), "%3d%% %s" % [roundi(absf(v) * 100.0), word], COL, 15)
+		y += 24.0
 
 ## Markers over other aircraft within range: name and distance (team colours from M5).
 func _draw_markers(own: Vector3) -> void:

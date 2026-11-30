@@ -51,7 +51,7 @@ func _ready() -> void:
 	Content.restore_local()   # back from a server that had its own packs
 	_settings = get_node("/root/Settings")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_selected = _settings.battle.aircraft
 	_build_background()
 	var title := _label("PLANE GAME 2", 54)

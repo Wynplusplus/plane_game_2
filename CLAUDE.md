@@ -29,7 +29,7 @@ Physics addon. Plan and milestones: `docs/plan.md` (M0–M9, done) and `docs/rel
 ## Tools
 - `tools/test.sh [filter]` – re-import and run the headless tests (must pass before commits).
 - Frames for visual checks: `flatpak run org.godotengine.Godot --path . --write-movie
-  movie/<dir>/f.png --fixed-fps 30 --quit-after 200 -- --demo` (Flatpak cannot see /tmp; the
+  movie/<dir>/f.png --fixed-fps 30 --quit-after 200 -- --free-flight` (Flatpak cannot see /tmp; the
   `movie/` folder is git-ignored).
 - New `class_name` scripts need the import pass that `tools/test.sh` runs.
 - The roster (240 IL-2 1946 types) is generated: edit `tools/roster/aircraft_table.py`

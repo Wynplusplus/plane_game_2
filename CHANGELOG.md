@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.1 (2026-11-30)
+
+- HUD: pitch, roll and yaw commands (what goes to the control surfaces, after the instructor)
+  in the bottom right corner, as bars with percentages.
+- Fix: the HUD had no size, so the damage panel, "OVERLOAD", "PULL UP", kill notices and
+  messages were drawn off-screen or in the top left corner. The same fix for the spawn screen
+  and the menus.
+
 ## 0.13.0 (2026-11-30)
 
 - Mouse aim: zooming slows the mouse down to match the magnification, so the aim circle moves

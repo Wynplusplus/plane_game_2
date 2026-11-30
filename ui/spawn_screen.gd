@@ -18,7 +18,7 @@ var _ids: Array = []
 var _names: Dictionary = {}
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(60, 120)
 	panel.custom_minimum_size = Vector2(380, 0)
