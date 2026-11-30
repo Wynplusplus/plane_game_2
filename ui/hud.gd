@@ -202,7 +202,7 @@ func _draw() -> void:
 		lines.append("FLAPS %s" % ["", "COMBAT", "TAKE-OFF", "LANDING"][controller.flap_step])
 	var mode := "direct"
 	if controller.mouse_aim:
-		mode = "keys" if controller.keys_active else "instructor"
+		mode = "keys" if controller.keys_active else ("instructor + keys" if controller.overriding else "instructor")
 	lines.append("MODE %s" % mode)
 	if controller.mouse_aim:
 		lines.append("LAW  %s" % ("wt-mouse-aim" if aircraft.law == "chase" else "legacy"))

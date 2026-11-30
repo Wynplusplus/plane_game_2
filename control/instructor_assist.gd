@@ -104,6 +104,10 @@ var _e_align_slew := 0.0
 var _roll_rate_filt := 0.0
 var _out := Vector3.ZERO           # x pitch, y yaw, z roll - original convention
 var _engage := 1.0                 # 0 right after manual flying, eases to 1
+## Per-axis override (x pitch, y yaw, z roll): 0 while that axis is on the keys, easing back
+## to 1 after release; the other axes stay with the chase law and the aim is kept.
+var _axis_engage := Vector3.ONE
+const OVERRIDE_DEADZONE := 0.02
 var _aim_was_active := true
 var _last_pitch_demand := 0.0      # rad/s, the rate loop's pitch demand last tick (for _pitch_eff)
 
@@ -123,7 +127,20 @@ func update(delta: float) -> void:
 		# Original convention -> this project: +pitch nose up, +roll left, +yaw nose left.
 		# Manual keys (neutral on release) blend out as the chase eases back in.
 		var chase := Vector3(-stick.x, -stick.y, -stick.z)
-		control_input = control_input.lerp(chase, _engage)
+		# Keys override their own axis while the aim stays active (and the integrators of an
+		# overridden axis don't wind up against the pilot).
+		var manual := control_input
+		for a in 3:
+			if absf(manual[a]) > OVERRIDE_DEADZONE:
+				_axis_engage[a] = 0.0
+				if a == 0:
+					_i_pitch = 0.0
+				elif a == 1:
+					_i_yaw = 0.0
+			else:
+				_axis_engage[a] = move_toward(_axis_engage[a], 1.0, delta / MANUAL_RETURN_TIME)
+		var w := _axis_engage * _engage
+		control_input = Vector3(lerpf(manual.x, chase.x, w.x), lerpf(manual.y, chase.y, w.y), lerpf(manual.z, chase.z, w.z))
 	_aim_was_active = aim_active
 	flight_assist(delta)
 

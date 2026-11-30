@@ -17,7 +17,10 @@ var render_scale: float = 1.0           # 0.5 .. 1 (3D resolution; the HUD stays
 var units: String = "metric"            # "metric" (km/h, m) or "imperial" (mph, ft)
 var colorblind: bool = false            # blue/orange teams instead of blue/red
 var first_run_done: bool = false
-var use_imported_models: bool = true      # aircraft models imported from an IL-2 1946 install
+var use_imported_models: bool = true
+## Flight keys in mouse aim: "override" (a key takes over its own axis, the aim stays) or
+## "handoff" (any key hands the whole aircraft to the keys, the mouse looks around).
+var key_mode: String = "override"      # aircraft models imported from an IL-2 1946 install
 ## Gamepad / HOTAS: deadzone, response curve (0 linear .. 1 strong expo), absolute
 ## throttle axis index (-1 = none; HOTAS throttles are often axis 2) and its inversion.
 var joy_deadzone: float = 0.08
@@ -58,6 +61,8 @@ func load_settings() -> void:
 	colorblind = _flag(cfg, "hud", "colorblind", colorblind)
 	first_run_done = _flag(cfg, "game", "first_run_done", first_run_done)
 	use_imported_models = _flag(cfg, "video", "use_imported_models", use_imported_models)
+	var km: Variant = cfg.get_value("controls", "key_mode", key_mode)
+	key_mode = km if km in ["override", "handoff"] else "override"
 	var b: Variant = cfg.get_value("game", "battle", {})
 	if b is Dictionary:
 		for k: Variant in b:
@@ -90,6 +95,7 @@ func save_settings() -> void:
 	cfg.set_value("hud", "colorblind", colorblind)
 	cfg.set_value("game", "first_run_done", first_run_done)
 	cfg.set_value("video", "use_imported_models", use_imported_models)
+	cfg.set_value("controls", "key_mode", key_mode)
 	cfg.set_value("joystick", "deadzone", joy_deadzone)
 	cfg.set_value("joystick", "curve", joy_curve)
 	cfg.set_value("joystick", "throttle_axis", joy_throttle_axis)

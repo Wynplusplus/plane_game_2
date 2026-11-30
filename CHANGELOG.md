@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.3 (2026-11-30)
+
+- Flight keys now **override** the mouse aim instead of switching it off: a held key takes
+  over its own axis (pitch, roll or yaw) while the instructor keeps flying the others and the
+  aim stays where you put it; on release the aircraft flies back to the aim. The earlier
+  behaviour (keys take over the whole aircraft, the mouse looks around) is a choice in Settings.
+
 ## 0.12.2 (2026-11-30)
 
 - Imported models: in battles only the first aircraft of each type showed its model; every

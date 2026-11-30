@@ -114,7 +114,7 @@ func _setup_step() -> void:
 			hud.objective = "2/5  Throttle. Shift and Ctrl change the power. Hold Shift past 100 % for WEP (emergency power - it heats the engine), then fly through the ring."
 			_show_ring(_ring_at(p, h.rotated(Vector3.UP, -0.6), 3500.0, -300.0), h.rotated(Vector3.UP, -0.6))
 		2:
-			hud.objective = "3/5  Keys. Hold W/S, A/D or Q/E to fly with the keys - the instructor lets go and takes over again when you release them. Fly through the ring behind you."
+			hud.objective = "3/5  Keys. Hold W/S, A/D or Q/E: a key overrides the mouse aim on its own axis, and when you let go the aircraft flies back to where the mouse points. Fly through the ring behind you."
 			_show_ring(_ring_at(p, -h, 2200.0, 300.0), -h)
 		3:
 			hud.objective = "4/5  Gunnery. Shoot down the target ahead: put the circle slightly in front of it so the rounds meet it, and hold the left mouse button in short bursts."

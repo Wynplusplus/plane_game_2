@@ -516,6 +516,12 @@ func _settings_page() -> Control:
 	units.item_selected.connect(func(i): _settings.units = "imperial" if i == 1 else "metric")
 	opts.add_child(units)
 	col.add_child(opts)
+	var keys := OptionButton.new()
+	keys.add_item("Flight keys override the mouse aim on their axis")
+	keys.add_item("Flight keys take over the aircraft (mouse looks around)")
+	keys.selected = 1 if _settings.key_mode == "handoff" else 0
+	keys.item_selected.connect(func(i): _settings.key_mode = "handoff" if i == 1 else "override")
+	col.add_child(keys)
 	for item: Array in [["Invert mouse Y", "invert_y"], ["Fullscreen", "fullscreen"], ["Vertical sync", "vsync"], ["Shadows", "shadows"], ["Clouds", "clouds"], ["Colour-blind team colours (blue / orange)", "colorblind"]]:
 		var c := CheckBox.new()
 		c.text = item[0]

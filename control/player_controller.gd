@@ -24,6 +24,11 @@ var flaps: float = 0.0
 var stick := Vector2.ZERO
 var flap_step: int = 0
 var keys_active: bool = false
+## Keys override mouse aim on their own axis (true, default) instead of handing the whole
+## aircraft to the keys and freeing the mouse (false, the earlier behaviour).
+var keys_override: bool = true
+## A flight key is held while mouse aim stays on (override mode), for the HUD.
+var overriding: bool = false
 ## Scripted fire (demo / tests).
 var demo_fire: bool = false
 ## While typing (chat), keys don't fly the aircraft; the aim and throttle hold.
@@ -107,7 +112,11 @@ func _physics_process(delta: float) -> void:
 		_manual_hold = MANUAL_HOLD
 	else:
 		_manual_hold = maxf(0.0, _manual_hold - delta)
-	var manual := mouse_aim and (any_key or _manual_hold > 0.0)
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings:
+		keys_override = settings.key_mode != "handoff"
+	overriding = mouse_aim and keys_override and any_key
+	var manual := mouse_aim and not keys_override and (any_key or _manual_hold > 0.0)
 	if keys_active and not manual:
 		rig.reset_to(-aircraft.global_basis.z)
 	keys_active = manual

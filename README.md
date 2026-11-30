@@ -42,7 +42,7 @@ throttle, gunnery and landing.
 | | |
 |---|---|
 | Mouse | aim: the instructor flies where the circle is; hold **C** for free look |
-| **W/S A/D Q/E** | elevator, ailerons, rudder. Holding any of them hands the aircraft to the keys until you let go |
+| **W/S A/D Q/E** | elevator, ailerons, rudder. A held key overrides the mouse aim on its own axis; on release the aircraft flies back to the aim (Settings: or hand the whole aircraft to the keys) |
 | **Shift / Ctrl** | throttle (above 100 % = WEP, emergency power) |
 | **Left mouse** / **Space** | guns / secondary weapons; **right mouse** zoom |
 | Mouse wheel, **F** | flaps |
