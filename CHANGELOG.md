@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.12.5 (2026-11-30)
+## 0.12.6 (2026-11-30)
 
-- Release builds for 0.12.1, 0.12.3 and 0.12.4 stopped on an intermittent test failure, so
-  they were never published; 0.12.5 contains all of their changes (below).
+- Release builds for 0.12.1, 0.12.3, 0.12.4 and 0.12.5 stopped on intermittent test
+  failures, so they were never published; 0.12.6 contains all of their changes (below).
+- The network latency test uses fixed (seeded) simulated packet loss.
 - Fix: AA guns (and aircraft guns) could fire into another world's projectile system while
   that one was being removed (the cause of the intermittent test failure).
 
