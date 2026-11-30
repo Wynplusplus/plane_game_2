@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Plane elo (0.11.0)
+- Battle ratings became **plane elo**: an integer 0–100 per aircraft (`plane_elo`), seeded
+  by hand with `tools/seed_elo.gd`. Official battles span 10 points; the matchmaker moves a
+  plane elo by at most one point a day (within 10 of its seed, after 50 rated battles).
+  `GET /elo` (with `/br` kept as an alias for one release).
+- `il2_class` per aircraft: the name of the matching IL-2 1946 class, for imported models.
+- Official battles use `http://77.42.18.89:8090` by default.
+
 ## 2026-11-29 · Official battles (battle-rating matchmaking)
 - `battle_rating` per aircraft (thirds: x.0/x.3/x.7; validated), seeded by hand with help
   from `tools/seed_br.gd` (speed, climb, wing loading, burst damage); shown in the hangar.

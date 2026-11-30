@@ -70,7 +70,8 @@
 	"ref_top_speed_throttle": 1.0,
 	"ref_climb_ms": 13.5,
 	"ref_sources": "Public references; see file header.",
-	"battle_rating": 3.7,
+	"plane_elo": 40,
+	"il2_class": "air.SPITFIRE5B",
 	"_notes": {
 		"mass": "B: normal loaded weight ~2,900-3,000 kg. TODO-verify",
 		"length": "A",
@@ -109,6 +110,7 @@
 		"ref_top_speed_kmh": "A: 369-371 mph",
 		"ref_top_speed_alt_m": "A: 19,500 ft",
 		"ref_climb_ms": "A: ~2,665 ft/min",
-		"battle_rating": "C: seed from tools/seed_br.gd (speed, climb, turn, firepower), set by hand; the official matchmaker adjusts it from match statistics"
+		"plane_elo": "C: seed from tools/seed_elo.gd (speed, climb, turn, firepower), set by hand; the official matchmaker adjusts it from battle results",
+		"il2_class": "name of the matching IL-2 1946 class, for imported models only (TODO-verify against an install)"
 	}
 }

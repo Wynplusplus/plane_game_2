@@ -12,7 +12,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 import matchmaker as mmod
 
-SEEDS = {"hurricane_2c": 3.3, "spitfire_mk5": 3.7, "bf109_f4": 3.7, "fw190_a4": 4.0, "p51d": 4.3, "jet": 8.0}
+SEEDS = {"hurricane_2c": 35, "spitfire_mk5": 40, "bf109_f4": 40, "fw190_a4": 45, "p51d": 50, "jet": 90}
 VERSION = (3, "abc")
 
 
@@ -37,23 +37,21 @@ def idle_server(mm, port):
 
 
 class MatchingTest(unittest.TestCase):
-    def test_br_rounding(self):
-        self.assertEqual(mmod.round_br(3.45), 3.3)
-        self.assertEqual(mmod.round_br(3.55), 3.7)
-        self.assertEqual(mmod.round_br(3.9), 4.0)
+    def test_window_is_ten_points(self):
+        self.assertEqual(mmod.ELO_SPREAD, 10)
 
     def test_full_window_starts_at_once_and_balances(self):
         clock = Clock()
         mm = make(clock)
         idle_server(mm, 24700)
         tickets = [mm.enqueue("1.1.1.%d" % i, a, "P%d" % i, *VERSION)[1]["ticket"]
-                   for i, a in enumerate(["p51d", "fw190_a4", "spitfire_mk5", "hurricane_2c"])]
+                   for i, a in enumerate(["p51d", "fw190_a4", "spitfire_mk5", "bf109_f4"])]
         self.assertEqual(mm.form_matches(), 1)
         a = mm.servers[24700]["assignment"]
-        self.assertEqual(a["br"], 4.3)
-        self.assertEqual(sorted(a["allowed"]), ["bf109_f4", "fw190_a4", "hurricane_2c", "p51d", "spitfire_mk5"])   # 4.3 - 1.0 = 3.3 is in
+        self.assertEqual(a["elo"], 50)
+        self.assertEqual(sorted(a["allowed"]), ["bf109_f4", "fw190_a4", "p51d", "spitfire_mk5"])   # 50 - 10 = 40: the Hurricane (35) is out
         sums = [sum(SEEDS[p["aircraft"]] for p in a["players"] if p["team"] == t) for t in (0, 1)]
-        self.assertLessEqual(abs(sums[0] - sums[1]), 0.8)
+        self.assertLessEqual(abs(sums[0] - sums[1]), 10)
         # Players learn about the match only once the server is ready.
         self.assertEqual(mm.ticket_status(tickets[0])[1]["state"], "waiting")
         mm.server_ready(24700, a["match_id"], "play.example.org")
@@ -124,7 +122,7 @@ class RatingTest(unittest.TestCase):
         code, _ = mm.server_result(port, {"match_id": a["match_id"], "winner": team if win else 1 - team, "pilots": pilots})
         self.assertEqual(code, 200)
 
-    def test_strength_moves_and_br_steps_slowly(self):
+    def test_strength_moves_and_elo_steps_slowly(self):
         clock = Clock()
         mm = make(clock)
         for i in range(mmod.MIN_MATCHES):
@@ -133,21 +131,21 @@ class RatingTest(unittest.TestCase):
         self.assertGreater(rows["p51d"]["strength"], mmod.START_STRENGTH)
         self.assertEqual(rows["p51d"]["matches"], mmod.MIN_MATCHES)
         self.assertEqual(rows["bf109_f4"]["matches"], 0)        # bots are not rated
-        changes = mm.recompute_br(force=True)
+        changes = mm.recompute_elo(force=True)
         # Only one aircraft is rated, so it is the mean: no change yet.
         self.assertEqual(changes, {})
         for i in range(mmod.MIN_MATCHES):
             self._play(mm, 25000 + i, "hurricane_2c", win=False)
-        changes = mm.recompute_br(force=True)
-        self.assertEqual(changes.get("p51d"), (4.3, 4.7))       # one step up
-        self.assertEqual(changes.get("hurricane_2c"), (3.3, 3.0))  # one step down
-        # Daily: no second change until a day has passed; never more than 1.0 from the seed.
-        self.assertEqual(mm.recompute_br(), {})
-        for _ in range(10):
+        changes = mm.recompute_elo(force=True)
+        self.assertEqual(changes.get("p51d"), (50, 51))          # one point up
+        self.assertEqual(changes.get("hurricane_2c"), (35, 34))  # one point down
+        # Daily: no second change until a day has passed; never more than 10 from the seed.
+        self.assertEqual(mm.recompute_elo(), {})
+        for _ in range(30):
             clock.t += mmod.RECOMPUTE_EVERY + 1
-            mm.recompute_br()
-        self.assertLessEqual(mm.br_table()["p51d"], 5.3)
-        self.assertGreaterEqual(mm.br_table()["hurricane_2c"], 2.3)
+            mm.recompute_elo()
+        self.assertLessEqual(mm.elo_table()["p51d"], 60)
+        self.assertGreaterEqual(mm.elo_table()["hurricane_2c"], 25)
 
     def test_pilot_score(self):
         s = mmod.Matchmaker.pilot_score
@@ -203,7 +201,8 @@ class HttpTest(unittest.TestCase):
         self.assertEqual((st["state"], st["address"], st["port"]), ("matched", "play.test", 24711))
         res = {"match_id": a["match_id"], "winner": 0, "pilots": [{"aircraft": "p51d", "team": 0, "human": True, "kills": 1, "alive": True}]}
         self.assertEqual(self.req("POST", "/server/result", {"port": 24711, "result": res, "time": time.time()}, signed=True)[0], 200)
-        self.assertEqual(self.req("GET", "/br")[1]["aircraft"]["p51d"], 4.3)
+        self.assertEqual(self.req("GET", "/elo")[1]["aircraft"]["p51d"], 50)
+        self.assertEqual(self.req("GET", "/br")[1]["aircraft"]["p51d"], 50)    # old name still works
         # Stale signatures are refused.
         self.assertEqual(self.req("POST", "/server/ready", {"port": 24711, "match_id": "x", "time": time.time() - 3600}, signed=True)[0], 403)
 

@@ -13,8 +13,8 @@ servers can add their own aircraft and maps.
 - Battles of two teams with one life per match, tickets, ground targets, enemy markers at
   close range, and landing on your airfield to repair, rearm and refuel.
 - Damage to wings, tail, controls, engine, fuel and pilot; fires and oil leaks.
-- Official battles: matchmaking by aircraft battle rating (BR), like the battle ratings in
-  other air combat games, with bots filling empty places.
+- Official battles: matchmaking by **plane elo** (0–100 per aircraft, adjusted from battle
+  results), with bots filling empty places.
 - Online play: a server browser with LAN discovery and an optional master server, chat, a
   scoreboard and reconnecting. Joining players download the server's custom content.
 - Training, replays, two maps (Channel Coast, Alpine Valley), and content packs for new
@@ -63,7 +63,7 @@ clicks **Host battle**, or runs a dedicated server: see [docs/hosting.md](docs/h
 - [docs/hosting.md](docs/hosting.md): dedicated servers, `server.cfg`, the console, the
   master server.
 - [docs/official-server.md](docs/official-server.md): the official server with
-  battle-rating matchmaking (matchmaker, battle servers, deployment).
+  plane-elo matchmaking (matchmaker, battle servers, deployment).
 
 ## Development
 
@@ -89,7 +89,7 @@ tools/mm_integration.sh                          # official matchmaking end to e
 | `match/` | `MatchRules`, `GroundUnit` |
 | `net/` | `NetSession` (server-authoritative ENet), `Wire` (encoding), content transfer, server config, status port, browser |
 | `master/` | master server (Python, stdlib) |
-| `matchmaker/` | official matchmaking by battle rating (Python, stdlib + sqlite) |
+| `matchmaker/` | official matchmaking by plane elo (Python, stdlib + sqlite) |
 | `deploy/` | systemd units, Caddy and firewall for the official server |
 | `world/` | `TerrainWorld` built from a `MapSpec` |
 | `ui/`, `scenes/` | menus, HUD, battle, training |

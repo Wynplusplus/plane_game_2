@@ -1,7 +1,7 @@
 # Running the official server
 
 The official server provides **Official battles**: players queue with one aircraft and are
-matched by battle rating (BR). The VPS runs:
+matched by **plane elo**, a rating from 0 to 100 that every aircraft has. The VPS runs:
 
 - the **matchmaker** (`matchmaker/matchmaker.py`, Python standard library + sqlite). It
   holds the queue, forms matches, receives results and adjusts the BRs;
@@ -15,22 +15,22 @@ players --HTTPS--> Caddy --> matchmaker <--HTTP poll (signed)-- battle servers <
 
 ## How matchmaking works
 
-- **BR window.** A battle's BR is the highest BR among its players. It takes the waiting
-  players whose BR is up to 1.0 below that: a 4.3 battle takes 3.3–4.3.
+- **Plane elo window.** A battle's plane elo is the highest among its players. It takes the
+  waiting players whose aircraft are up to 10 points below that: a 50 battle takes 40–50.
 - **When a battle starts.** As soon as two teams are full (8 v 8), or once the longest-waiting
   player in the window has waited 60 s. Bots fly the empty places, choosing aircraft from
-  the same BR window.
-- **Team balance.** Players are placed highest BR first, each into the team with the lower
-  BR total.
+  the same window.
+- **Team balance.** Players are placed highest plane elo first, each into the team with the
+  lower total.
 - **Invitations.** Battle servers only admit invited players. Each player gets a single-use
   join token, which fixes their team and aircraft.
 - **Results.** After a battle, the server reports every pilot's aircraft, team, kills and
   whether they survived. The report is signed with the shared secret, so only your battle
   servers can submit statistics.
-- **BR adjustment.** Only aircraft flown by people are rated, with Elo against the
+- **Plane elo adjustment.** Only aircraft flown by people are rated, with Elo against the
   opposing aircraft. Once a day, each aircraft that has 50 or more rated battles moves at
-  most one BR step toward the BR its results suggest. It never moves more than 1.0 from
-  its seed (`battle_rating` in the aircraft file). The history is in the database.
+  most one point toward the value its results suggest. It never moves more than 10 points
+  from its seed (`plane_elo` in the aircraft file). The history is in the database.
 
 Players are anonymous: there are no accounts and no per-player data. Only the aircraft
 statistics are stored.
@@ -68,8 +68,8 @@ game uses it by default. Players can also enter it on the Official battles page.
 ## Running it
 
 - **Status:** `curl https://mm.example.org/status` shows how many players are queued, the
-  servers, and how many of them are idle. `curl https://mm.example.org/br` shows the
-  current battle ratings.
+  servers, and how many of them are idle. `curl https://mm.example.org/elo` shows the
+  current plane elos.
 - **Logs:** `journalctl -u plane-game-2-matchmaker -f` and
   `journalctl -u 'plane-game-2-battle@*' -f`.
 - **Backups:** copy `/var/lib/plane-game-2/matchmaker.db`, using
@@ -81,7 +81,7 @@ game uses it by default. Players can also enter it on the Official battles page.
   2. Install the new server build, and `git checkout` the new tag for the matchmaker.
   3. Start everything again.
 
-  The BR statistics carry over. If you change an aircraft's seed, its BR restarts from
+  The plane elo statistics carry over. If you change an aircraft's seed, its plane elo restarts from
   the new seed.
 - **Test locally first:** `tools/mm_integration.sh` runs the matchmaker, two battle
   servers and two queued clients on one machine and plays a one-minute battle.

@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Plane Game 2 matchmaker: battle-rating matchmaking for the official server.
+"""Plane Game 2 matchmaker: plane-elo matchmaking for the official server.
 
-Players queue with one aircraft. A match takes the highest battle rating (BR) among the
-waiting players and everyone within 1.0 below it, up to two full teams; it starts when the
+Every aircraft has a plane elo from 0 to 100. Players queue with one aircraft. A match takes
+the highest plane elo among the waiting players and everyone up to 10 points below it, up to
+two full teams; it starts when the
 teams are full or the oldest player in the window has waited `max_wait` seconds (bots fill
 the empty places). Matches go to idle battle servers (the game's dedicated server in
 matchmade mode), which poll this service, build the match, confirm, play it and report the
 result. Results update a per-aircraft strength (Elo against the opposing aircraft); once a
-day each aircraft's BR moves at most one step toward the BR its strength suggests, within
-1.0 of its seed. There are no player accounts.
+day each aircraft's plane elo moves at most one point toward the value its strength
+suggests, within 10 points of its seed. There are no player accounts.
 
 Standard library only. Usage:
     python3 matchmaker.py --content ../content/core/aircraft --secret-file secret.txt \\
         --public-address play.example.org [--port 8090] [--db matchmaker.db]
 
 Endpoints:
-  clients       POST /queue  GET /queue/<ticket>  DELETE /queue/<ticket>  GET /br  GET /status
+  clients       POST /queue  GET /queue/<ticket>  DELETE /queue/<ticket>  GET /elo  GET /status
   battle server POST /server/poll  POST /server/ready  POST /server/result   (HMAC-signed)
 """
 import argparse
@@ -31,7 +32,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TEAM_SIZE = 8                # aircraft per team
-BR_SPREAD = 1.0              # a match holds BRs in [top - 1.0, top]
+ELO_SPREAD = 10              # a match holds plane elos in [top - 10, top]
 MAX_WAIT = 60.0              # s before a match starts with bots filling in
 TICKETS_PER_IP = 4
 TICKET_IDLE_EXPIRY = 30.0    # s without a poll while waiting
@@ -45,19 +46,9 @@ MAX_BODY = 64 * 1024
 # Ratings (C: chosen for slow, stable movement with few players).
 START_STRENGTH = 1500.0
 K_FACTOR = 8.0
-STRENGTH_PER_BR = 150.0      # strength difference worth one whole BR
-MIN_MATCHES = 50             # rated matches before an aircraft's BR moves
+STRENGTH_PER_ELO = 15.0      # strength difference worth one plane elo point
+MIN_MATCHES = 50             # rated matches before an aircraft's plane elo moves
 RECOMPUTE_EVERY = 24 * 3600.0
-
-
-def round_br(br):
-    """Battle ratings go in thirds, written x.0, x.3, x.7."""
-    thirds = round(br * 3.0)
-    return math.floor(thirds / 3.0) + (0.0, 0.3, 0.7)[int(thirds) % 3]
-
-
-def br_steps(br):
-    return round(br * 3.0)
 
 
 def sign(secret, body):
@@ -81,7 +72,7 @@ class Matchmaker:
         self.maps = list(maps)
         self.tickets = {}          # ticket -> dict
         self.servers = {}          # port -> {seen, version, assignment, match_id}
-        self.matches = {}          # match_id -> {server, tickets, created, ready, br}
+        self.matches = {}          # match_id -> {server, tickets, created, ready, elo}
         self.version = None        # (protocol, content_hash) the battle servers run
         self.match_counter = 0
         self.db = sqlite3.connect(db_path, check_same_thread=False)
@@ -90,31 +81,31 @@ class Matchmaker:
     # ---- storage ---------------------------------------------------------------------
     def _init_db(self, seeds):
         c = self.db
-        c.execute("CREATE TABLE IF NOT EXISTS aircraft (id TEXT PRIMARY KEY, seed REAL, br REAL, strength REAL, matches INTEGER)")
+        c.execute("CREATE TABLE IF NOT EXISTS aircraft (id TEXT PRIMARY KEY, seed INTEGER, elo INTEGER, strength REAL, matches INTEGER)")
         c.execute("CREATE TABLE IF NOT EXISTS results (match_id TEXT, time REAL, aircraft TEXT, team INTEGER, human INTEGER, kills INTEGER, ground_kills INTEGER, alive INTEGER, won INTEGER, score REAL)")
-        c.execute("CREATE TABLE IF NOT EXISTS br_history (time REAL, aircraft TEXT, br REAL, strength REAL, matches INTEGER)")
+        c.execute("CREATE TABLE IF NOT EXISTS elo_history (time REAL, aircraft TEXT, elo INTEGER, strength REAL, matches INTEGER)")
         c.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         for aid, seed in seeds.items():
             row = c.execute("SELECT seed FROM aircraft WHERE id=?", (aid,)).fetchone()
             if row is None:
                 c.execute("INSERT INTO aircraft VALUES (?,?,?,?,0)", (aid, seed, seed, START_STRENGTH))
-            elif abs(row[0] - seed) > 1e-6:
+            elif row[0] != seed:
                 # The designers changed the seed: start again from it.
-                c.execute("UPDATE aircraft SET seed=?, br=? WHERE id=?", (seed, seed, aid))
+                c.execute("UPDATE aircraft SET seed=?, elo=? WHERE id=?", (seed, seed, aid))
         c.commit()
 
-    def br_table(self):
-        return {aid: br for aid, br in self.db.execute("SELECT id, br FROM aircraft")}
+    def elo_table(self):
+        return {aid: elo for aid, elo in self.db.execute("SELECT id, elo FROM aircraft")}
 
     def aircraft_rows(self):
-        return {r[0]: {"seed": r[1], "br": r[2], "strength": r[3], "matches": r[4]}
-                for r in self.db.execute("SELECT id, seed, br, strength, matches FROM aircraft")}
+        return {r[0]: {"seed": r[1], "elo": r[2], "strength": r[3], "matches": r[4]}
+                for r in self.db.execute("SELECT id, seed, elo, strength, matches FROM aircraft")}
 
     # ---- clients ---------------------------------------------------------------------
     def enqueue(self, ip, aircraft, name, protocol, content_hash):
         with self.lock:
             self._expire()
-            table = self.br_table()
+            table = self.elo_table()
             if aircraft not in table:
                 return 400, {"error": "unknown aircraft"}
             if self.version is None:
@@ -125,10 +116,10 @@ class Matchmaker:
                 return 429, {"error": "too many players queued from your address"}
             ticket = secrets.token_hex(12)
             now = self.clock()
-            self.tickets[ticket] = {"ip": ip, "aircraft": aircraft, "br": table[aircraft], "name": clean_name(name),
+            self.tickets[ticket] = {"ip": ip, "aircraft": aircraft, "elo": table[aircraft], "name": clean_name(name),
                                     "created": now, "seen": now, "state": "waiting", "result": None}
             self.lock.notify_all()
-            return 200, {"ticket": ticket, "br": table[aircraft]}
+            return 200, {"ticket": ticket, "elo": table[aircraft]}
 
     def ticket_status(self, ticket):
         with self.lock:
@@ -139,8 +130,8 @@ class Matchmaker:
             t["seen"] = self.clock()
             if t["state"] == "matched":
                 return 200, dict(t["result"], state="matched")
-            window = [o for o in self.tickets.values() if o["state"] == "waiting" and abs(o["br"] - t["br"]) <= BR_SPREAD + 1e-6]
-            return 200, {"state": "waiting", "br": t["br"], "players": len(window),
+            window = [o for o in self.tickets.values() if o["state"] == "waiting" and abs(o["elo"] - t["elo"]) <= ELO_SPREAD]
+            return 200, {"state": "waiting", "elo": t["elo"], "players": len(window),
                          "wait_s": int(self.clock() - t["created"]), "max_wait_s": int(self.max_wait),
                          "servers_idle": sum(1 for s in self.servers.values() if s["assignment"] is None)}
 
@@ -200,10 +191,10 @@ class Matchmaker:
     def _pick_group(self):
         now = self.clock()
         waiting = sorted((t for t in self.tickets.items() if t[1]["state"] == "waiting"),
-                         key=lambda kv: (-kv[1]["br"], kv[1]["created"]))
+                         key=lambda kv: (-kv[1]["elo"], kv[1]["created"]))
         full = 2 * self.team_size
         for i, (top_key, top) in enumerate(waiting):
-            window = [kv for kv in waiting if top["br"] - BR_SPREAD - 1e-6 <= kv[1]["br"] <= top["br"] + 1e-6]
+            window = [kv for kv in waiting if top["elo"] - ELO_SPREAD <= kv[1]["elo"] <= top["elo"]]
             oldest = min(kv[1]["created"] for kv in window)
             if len(window) >= full or now - oldest >= self.max_wait:
                 window.sort(key=lambda kv: kv[1]["created"])   # first come, first served
@@ -213,18 +204,18 @@ class Matchmaker:
     def _assign(self, port, group):
         self.match_counter += 1
         match_id = "%d-%s" % (int(self.clock()), secrets.token_hex(4))
-        top = max(t["br"] for _, t in group)
-        table = self.br_table()
-        allowed = sorted(a for a, br in table.items() if top - BR_SPREAD - 1e-6 <= br <= top + 1e-6)
-        # Teams: highest BR first, each to the team with the lower BR sum (and room).
+        top = max(t["elo"] for _, t in group)
+        table = self.elo_table()
+        allowed = sorted(a for a, elo in table.items() if top - ELO_SPREAD <= elo <= top)
+        # Teams: highest plane elo first, each to the team with the lower sum (and room).
         teams = [[], []]
         sums = [0.0, 0.0]
-        for key, t in sorted(group, key=lambda kv: -kv[1]["br"]):
+        for key, t in sorted(group, key=lambda kv: -kv[1]["elo"]):
             k = 0 if (sums[0], len(teams[0])) <= (sums[1], len(teams[1])) else 1
             if len(teams[k]) >= self.team_size:
                 k = 1 - k
             teams[k].append(key)
-            sums[k] += t["br"]
+            sums[k] += t["elo"]
         players = []
         for team in (0, 1):
             for key in teams[team]:
@@ -235,12 +226,12 @@ class Matchmaker:
                 t["match_id"] = match_id
                 players.append({"join_token": t["join_token"], "team": team, "aircraft": t["aircraft"], "name": t["name"]})
         assignment = {"match_id": match_id, "map": self.maps[self.match_counter % len(self.maps)],
-                      "br": top, "allowed": allowed, "team_size": self.team_size, "bot_skill": 0.55, "duration_min": self.duration_min,
+                      "elo": top, "allowed": allowed, "team_size": self.team_size, "bot_skill": 0.55, "duration_min": self.duration_min,
                       "players": players}
         self.servers[port]["assignment"] = assignment
         self.servers[port]["match_id"] = match_id
         self.matches[match_id] = {"server": port, "tickets": [k for k, _ in group], "created": self.clock(),
-                                  "ready": False, "br": top}
+                                  "ready": False, "elo": top}
 
     # ---- battle servers --------------------------------------------------------------
     def server_poll(self, port, protocol, content_hash, hold=POLL_HOLD):
@@ -281,7 +272,7 @@ class Matchmaker:
                 if t is not None:
                     t["state"] = "matched"
                     t["result"] = {"address": address, "port": port, "join_token": t["join_token"], "team": t["team"],
-                                   "match_id": match_id, "aircraft": t["aircraft"], "br": m["br"]}
+                                   "match_id": match_id, "aircraft": t["aircraft"], "elo": m["elo"]}
                     t["created"] = self.clock()
             self.lock.notify_all()
             return 200, {"ok": True}
@@ -339,8 +330,8 @@ class Matchmaker:
             self.db.execute("UPDATE aircraft SET strength=strength+?, matches=matches+? WHERE id=?", (delta, n, aid))
         self.db.commit()
 
-    def recompute_br(self, force=False):
-        """Moves each aircraft's BR at most one step toward its strength's BR. Daily."""
+    def recompute_elo(self, force=False):
+        """Moves each aircraft's plane elo at most one point toward its strength's value. Daily."""
         now = self.clock()
         last = self.db.execute("SELECT value FROM meta WHERE key='last_recompute'").fetchone()
         if not force and last and now - float(last[0]) < RECOMPUTE_EVERY:
@@ -353,15 +344,14 @@ class Matchmaker:
             for aid, r in rows.items():
                 if r["matches"] < MIN_MATCHES:
                     continue
-                offset = max(-BR_SPREAD, min(BR_SPREAD, (r["strength"] - mean) / STRENGTH_PER_BR))
-                target = round_br(r["seed"] + offset)
-                step = br_steps(target) - br_steps(r["br"])
-                if step != 0:
-                    new = round_br((br_steps(r["br"]) + (1 if step > 0 else -1)) / 3.0)
-                    self.db.execute("UPDATE aircraft SET br=? WHERE id=?", (new, aid))
-                    changes[aid] = (r["br"], new)
+                offset = max(-ELO_SPREAD, min(ELO_SPREAD, (r["strength"] - mean) / STRENGTH_PER_ELO))
+                target = max(0, min(100, round(r["seed"] + offset)))
+                if target != r["elo"]:
+                    new = r["elo"] + (1 if target > r["elo"] else -1)
+                    self.db.execute("UPDATE aircraft SET elo=? WHERE id=?", (new, aid))
+                    changes[aid] = (r["elo"], new)
         for aid, r in self.aircraft_rows().items():
-            self.db.execute("INSERT INTO br_history VALUES (?,?,?,?,?)", (now, aid, r["br"], r["strength"], r["matches"]))
+            self.db.execute("INSERT INTO elo_history VALUES (?,?,?,?,?)", (now, aid, r["elo"], r["strength"], r["matches"]))
         self.db.execute("INSERT OR REPLACE INTO meta VALUES ('last_recompute', ?)", (str(now),))
         self.db.commit()
         return changes
@@ -381,7 +371,7 @@ def load_seeds(content_dir):
         if f.endswith(".json"):
             with open(os.path.join(content_dir, f)) as fh:
                 d = json.load(fh)
-            seeds[d["id"]] = float(d.get("battle_rating", 3.0))
+            seeds[d["id"]] = int(d.get("plane_elo", 40))
     return seeds
 
 
@@ -425,8 +415,8 @@ def make_handler(mm, secret, public_address):
 
         def do_GET(self):
             path = self.path.split("?")[0]
-            if path == "/br":
-                return self._json(200, {"aircraft": mm.br_table()})
+            if path in ("/elo", "/br"):   # /br: old name, kept for one release
+                return self._json(200, {"aircraft": mm.elo_table()})
             if path == "/status":
                 return self._json(200, mm.status())
             if path.startswith("/queue/"):
@@ -495,9 +485,9 @@ def main():
         while True:
             time.sleep(5.0)
             mm.form_matches()
-            changes = mm.recompute_br()
+            changes = mm.recompute_elo()
             if changes:
-                print("BR changes:", changes, flush=True)
+                print("plane elo changes:", changes, flush=True)
 
     threading.Thread(target=housekeeping, daemon=True).start()
     httpd = serve(mm, secret, args.public_address, args.bind, args.port)

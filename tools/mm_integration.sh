@@ -42,7 +42,7 @@ import sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
 for row in db.execute("SELECT match_id, aircraft, team, human, kills, alive, won, round(score,2) FROM results ORDER BY human DESC"):
     print("result:", row)
-for row in db.execute("SELECT id, br, round(strength,1), matches FROM aircraft WHERE matches > 0"):
+for row in db.execute("SELECT id, elo, round(strength,1), matches FROM aircraft WHERE matches > 0"):
     print("aircraft:", row)
 PY
 if [ $ok = 1 ]; then echo "PASS: a matchmade battle with queued players was played and recorded"; exit 0; fi

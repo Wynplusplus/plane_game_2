@@ -1,10 +1,10 @@
 class_name OfficialQueue
 extends Node
-## Client side of the official matchmaking (matchmaker/matchmaker.py): fetches the battle
-## ratings, queues with one aircraft, polls the ticket every 2 s and reports when a battle
+## Client side of the official matchmaking (matchmaker/matchmaker.py): fetches the
+## plane elos, queues with one aircraft, polls the ticket every 2 s and reports when a battle
 ## server is ready for us.
 
-signal br_table(table: Dictionary)
+signal elo_table(table: Dictionary)
 signal waiting(status: Dictionary)
 signal matched(info: Dictionary)
 signal failed(reason: String)
@@ -28,15 +28,15 @@ func _ready() -> void:
 	_br_http.request_completed.connect(func(result, code, _h, body):
 		var d: Variant = _parse(result, code, body)
 		if d is Dictionary and d.get("aircraft") is Dictionary:
-			br_table.emit(d.aircraft))
+			elo_table.emit(d.aircraft))
 
 func _base() -> String:
 	return url.strip_edges().trim_suffix("/")
 
-func fetch_br() -> void:
+func fetch_elo() -> void:
 	if url.strip_edges() != "":
 		_br_http.cancel_request()
-		_br_http.request(_base() + "/br")
+		_br_http.request(_base() + "/elo")
 
 func join(aircraft: String, pilot_name: String) -> void:
 	if _busy or ticket != "":

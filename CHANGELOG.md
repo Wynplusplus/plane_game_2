@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 (2026-11-30)
+
+- **Plane elo** replaces battle ratings: every aircraft has a plane elo from 0 to 100
+  (Hurricane IIC 35, Spitfire Vb 40, Bf 109 F-4 40, Fw 190 A-4 45, P-51D 50). Official
+  battles mix aircraft within 10 points; the official matchmaker moves each aircraft's
+  plane elo by at most one point a day, following battle results.
+- Official battles connect to the official server (77.42.18.89) by default.
+
 ## 0.10.0 (2026-11-29)
 
 - **Official battles**: matchmaking by battle rating. Pick an aircraft and queue; battles

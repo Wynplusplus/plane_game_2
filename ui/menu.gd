@@ -166,7 +166,7 @@ func _main_page() -> Control:
 	box.add_child(_button("Quit", func(): get_tree().quit()))
 	return box
 
-## Official battles: matchmaking by battle rating on the official servers.
+## Official battles: matchmaking by plane elo on the official servers.
 func _official_page() -> Control:
 	var p := _panel(Rect2(300, 130, 900, 560))
 	var cols := HBoxContainer.new()
@@ -174,7 +174,7 @@ func _official_page() -> Control:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
 	left.add_child(_label("Official battles", 22))
-	var intro := _label("Pick an aircraft. You are matched with aircraft up to 1.0 battle rating (BR) below the highest in the battle; bots fill empty places after a minute.", 14)
+	var intro := _label("Pick an aircraft. Every aircraft has a plane elo from 0 to 100; a battle takes aircraft up to 10 points below the highest in it, and bots fill empty places after a minute. Plane elos follow the results of official battles.", 14)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.custom_minimum_size = Vector2(440, 0)
 	left.add_child(intro)
@@ -216,13 +216,13 @@ func _official_page() -> Control:
 	p.add_child(cols)
 	_queue = OfficialQueue.new()
 	add_child(_queue)
-	_queue.br_table.connect(func(t: Dictionary):
-		official_br = t
+	_queue.elo_table.connect(func(t: Dictionary):
+		official_elo = t
 		_refresh_official())
 	_queue.waiting.connect(func(st: Dictionary):
 		var wait := int(st.get("wait_s", 0))
-		_official_status.text = "In the queue: BR %.1f\n%d player(s) in your BR range\nwaiting %d:%02d (bots join after %d s)" % [
-			float(st.get("br", 0)), int(st.get("players", 0)), wait / 60, wait % 60, int(st.get("max_wait_s", 60))])
+		_official_status.text = "In the queue: plane elo %d\n%d player(s) in your range\nwaiting %d:%02d (bots join after %d s)" % [
+			int(st.get("elo", 0)), int(st.get("players", 0)), wait / 60, wait % 60, int(st.get("max_wait_s", 60))])
 	_queue.matched.connect(func(info: Dictionary):
 		_official_status.text = "Battle found - joining ..."
 		_settings.battle.address = str(info.address)
@@ -238,7 +238,7 @@ func _official_page() -> Control:
 	p.visibility_changed.connect(func():
 		if p.visible:
 			_queue.url = url.text.strip_edges()
-			_queue.fetch_br())
+			_queue.fetch_elo())
 	_pick_official(_settings.battle.get("aircraft", Content.aircraft_ids()[0]))
 	return p
 
@@ -252,7 +252,7 @@ func _refresh_official() -> void:
 	for id: String in _official_buttons:
 		var spec := Content.aircraft(id)
 		var b: Button = _official_buttons[id]
-		b.text = "%s   BR %.1f" % [spec.display_name, official_br.get(id, spec.battle_rating)]
+		b.text = "%s   plane elo %d" % [spec.display_name, int(official_elo.get(id, spec.plane_elo))]
 		b.button_pressed = id == _official_pick
 
 ## First start: name and mouse feel, then training or straight to the menu.
@@ -458,10 +458,10 @@ func _bindings_page() -> Control:
 	_refresh_bindings()
 	return p
 
-## Battle ratings from the official matchmaker (aircraft id -> BR), when fetched.
-static var official_br: Dictionary = {}
+## Plane elos from the official matchmaker (aircraft id -> 0-100), when fetched.
+static var official_elo: Dictionary = {}
 ## The official matchmaker's address (players can change it on the page).
-const OFFICIAL_MATCHMAKER := ""
+const OFFICIAL_MATCHMAKER := "http://77.42.18.89:8090"
 ## Page to show when the menu opens (an official battle returns to its queue page).
 static var return_page := ""
 static var _auto_queued := false
@@ -628,9 +628,9 @@ func _select(id: String) -> void:
 		mil_hp = maxf(mil_hp, pt.y)
 	var pack := Content.aircraft_pack(id)
 	var from := "" if pack == "core" else "\n[color=#9ab]From pack \"%s\"[/color]" % Content.packs[pack].name
-	var br: float = official_br.get(id, s.battle_rating)
-	_card.text = "[font_size=24][b]%s[/b][/font_size]   BR %.1f\n\nTop speed  %d km/h at %d m\nClimb  %.1f m/s\nMass  %d kg   Span  %.1f m\nPower  ~%d hp\nArmament  %s\nG limit  %.0f" % [
-		s.display_name, br, roundi(s.ref_top_speed_kmh), roundi(s.ref_top_speed_alt_m), s.ref_climb_ms,
+	var elo := int(official_elo.get(id, s.plane_elo))
+	_card.text = "[font_size=24][b]%s[/b][/font_size]   plane elo %d\n\nTop speed  %d km/h at %d m\nClimb  %.1f m/s\nMass  %d kg   Span  %.1f m\nPower  ~%d hp\nArmament  %s\nG limit  %.0f" % [
+		s.display_name, elo, roundi(s.ref_top_speed_kmh), roundi(s.ref_top_speed_alt_m), s.ref_climb_ms,
 		roundi(s.mass), s.wingspan, roundi(mil_hp), gun_text, s.g_limit] + from
 
 func _start_battle(mode := "offline", password := "") -> void:

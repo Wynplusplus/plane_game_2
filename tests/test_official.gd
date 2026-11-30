@@ -50,7 +50,7 @@ func test_invited_players_only() -> void:
 	await run(0.2)
 	check(server.world == null and server.match_client != null, "matchmade server should wait idle")
 	var token := "ab".repeat(16)
-	server._on_assigned({"match_id": "m1", "map": "valley", "br": 4.3, "allowed": ["p51d", "fw190_a4", "spitfire_mk5"],
+	server._on_assigned({"match_id": "m1", "map": "valley", "elo": 50, "allowed": ["p51d", "fw190_a4", "spitfire_mk5"],
 		"team_size": 2, "bot_skill": 0.5, "players": [{"join_token": token, "team": 1, "aircraft": "fw190_a4", "name": "Invited"}]})
 	check(server.world != null and server.world.spec.id == "valley", "assignment did not build the match")
 	var intruder := _side("Intruder", {"net": "client", "address": "127.0.0.1", "port": PORT, "join_token": "cd".repeat(16), "spawn_delay": 0.0})
@@ -66,7 +66,7 @@ func test_invited_players_only() -> void:
 		var server_ac: Aircraft = server.world.get_node(NodePath(guest.aircraft.name))
 		check(server.rules.pilots[server_ac].name == "Invited", "name not taken from the matchmaker")
 		for a: Aircraft in server.rules.pilots:
-			check(a.spec.id in ["p51d", "fw190_a4", "spitfire_mk5"], "aircraft outside the BR window: " + a.spec.id)
+			check(a.spec.id in ["p51d", "fw190_a4", "spitfire_mk5"], "aircraft outside the plane elo window: " + a.spec.id)
 		server.rules.pilots[server_ac].kills = 2
 		server.rules.tickets[0] = 0
 		await run(0.5)

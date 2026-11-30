@@ -239,7 +239,7 @@ func _on_assigned(a: Dictionary) -> void:
 	start_match(map_id)
 	_no_show_in = NO_SHOW_TIMEOUT
 	match_client.ready_for(str(a.match_id))
-	print("matchmade: match %s on %s, BR %.1f, %d invited players" % [a.match_id, map_id, float(a.get("br", 0)), net.match_tokens.size()])
+	print("matchmade: match %s on %s, plane elo %d, %d invited players" % [a.match_id, map_id, int(a.get("elo", 0)), net.match_tokens.size()])
 
 ## The result for the matchmaker: every pilot's aircraft, team and performance.
 func match_result(abandoned := false) -> Dictionary:

@@ -70,7 +70,8 @@
 	"ref_top_speed_throttle": 1.1,
 	"ref_climb_ms": 16.3,
 	"ref_sources": "Public references; see file header.",
-	"battle_rating": 4.3,
+	"plane_elo": 50,
+	"il2_class": "air.P_51D20NA",
 	"_notes": {
 		"mass": "A: 9,200 lb gross",
 		"length": "A",
@@ -96,6 +97,7 @@
 		"ref_top_speed_alt_m": "A: 25,000 ft",
 		"ref_top_speed_throttle": "A: 67 in Hg WEP",
 		"ref_climb_ms": "A: 3,200 ft/min",
-		"battle_rating": "C: seed from tools/seed_br.gd (speed, climb, turn, firepower), set by hand; the official matchmaker adjusts it from match statistics"
+		"plane_elo": "C: seed from tools/seed_elo.gd (speed, climb, turn, firepower), set by hand; the official matchmaker adjusts it from battle results",
+		"il2_class": "name of the matching IL-2 1946 class, for imported models only (TODO-verify against an install)"
 	}
 }
