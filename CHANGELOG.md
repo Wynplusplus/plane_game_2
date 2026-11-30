@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.5 (2026-11-30)
+
+- Release builds for 0.12.1, 0.12.3 and 0.12.4 stopped on an intermittent test failure, so
+  they were never published; 0.12.5 contains all of their changes (below).
+- Fix: AA guns (and aircraft guns) could fire into another world's projectile system while
+  that one was being removed (the cause of the intermittent test failure).
+
 ## 0.12.4 (2026-11-30)
 
 - **Stronger rudder in mouse aim** (Settings, or the Esc menu in flight): the instructor uses

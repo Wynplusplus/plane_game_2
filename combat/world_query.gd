@@ -12,7 +12,17 @@ static func in_world(node: Node3D, group: String) -> Array:
 			out.append(n)
 	return out
 
+## The projectile system of the node's own battle world: the nearest ancestor's
+## "Projectiles" child first (another world's system can linger in the same World3D while it is
+## being freed, e.g. between tests), then any live one in the World3D.
 static func projectiles(node: Node3D) -> ProjectileSystem:
+	var n: Node = node
+	while n != null:
+		var p := n.get_node_or_null("Projectiles") as ProjectileSystem
+		if p != null and not p.is_queued_for_deletion():
+			return p
+		n = n.get_parent()
 	for p in in_world(node, "projectile_system"):
-		return p
+		if not p.is_queued_for_deletion():
+			return p
 	return null
