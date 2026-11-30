@@ -109,7 +109,7 @@ static func decode_snapshot(b: PackedByteArray) -> Array:
 	return [b.decode_float(0), b.decode_float(4), b.decode_s32(8), b.decode_s32(12), planes, b.decode_s16(16)]
 
 ## Pilot input: seq u32, flags u8 (1 mouse aim, 2 aim active, 4 gear down, 8 fire 1,
-## 16 fire 2), aim 3 x s16, pitch/yaw/roll 3 x s16, throttle u8, flaps u8, brake u8.
+## 16 fire 2, 32 stronger rudder), aim 3 x s16, pitch/yaw/roll 3 x s16, throttle u8, flaps u8, brake u8.
 const INPUT_SIZE := 4 + 1 + 6 + 6 + 3
 
 static func encode_input(seq: int, p: PilotInput) -> PackedByteArray:
@@ -117,7 +117,7 @@ static func encode_input(seq: int, p: PilotInput) -> PackedByteArray:
 	b.resize(INPUT_SIZE)
 	b.encode_u32(0, seq)
 	var flags := (1 if p.mouse_aim else 0) | (2 if p.aim_active else 0) | (4 if p.gear_down else 0) \
-		| (8 if p.fire_primary else 0) | (16 if p.fire_secondary else 0)
+		| (8 if p.fire_primary else 0) | (16 if p.fire_secondary else 0) | (32 if p.rudder_boost else 0)
 	b.encode_u8(4, flags)
 	var aim := p.aim_dir.normalized()
 	for k in 3:
@@ -142,6 +142,7 @@ static func decode_input(b: PackedByteArray, p: PilotInput) -> int:
 	p.gear_down = flags & 4 != 0
 	p.fire_primary = flags & 8 != 0
 	p.fire_secondary = flags & 16 != 0
+	p.rudder_boost = flags & 32 != 0
 	if aim.length() > 0.5:
 		p.aim_dir = aim.normalized()
 	p.pitch = b.decode_s16(11) / 32767.0

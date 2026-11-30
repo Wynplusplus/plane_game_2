@@ -71,6 +71,11 @@
     <content_attribute id="social-chat">intense</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.12.4" date="2026-11-30">
+      <description>
+        <p>Optional stronger rudder for mouse aim.</p>
+      </description>
+    </release>
     <release version="0.12.3" date="2026-11-30">
       <description>
         <p>Flight keys override the mouse aim on their axis instead of switching it off.</p>

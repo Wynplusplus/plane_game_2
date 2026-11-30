@@ -48,6 +48,8 @@ var PITCH_GAIN := 1.0
 var TURN_YAW_SCALE := 0.35
 var YAW_WEAK_FADE := 1.0
 var YAW_GAIN := 1.0
+## Multiplies the rudder command (the player's "stronger rudder" setting; 1 = as tuned).
+var yaw_gain_scale := 1.0
 var EVOLVED_ALIGN_HOLD_DEG := 5.0
 var ROLL_RATE_SMOOTHING := 0.06  # s
 var ROLL_DAMPING := 0.1
@@ -317,7 +319,7 @@ func _chase(aim_dir: Vector3, dt: float) -> Vector3:
 	var yaw_scale := lerpf(1.0, TURN_YAW_SCALE, big_turn)
 	var yaw_weak_fade := 1.0 - YAW_WEAK_FADE * assist
 	var y_err := local.x * SENS * fine_gain * yaw_scale * yaw_weak_fade
-	var tgt_y := clampf((y_err + _i_yaw - yaw_rate * DAMP) * YAW_GAIN, -1.0, 1.0)
+	var tgt_y := clampf((y_err + _i_yaw - yaw_rate * DAMP) * YAW_GAIN * yaw_gain_scale, -1.0, 1.0)
 
 	var e_fine := right.y + sin(deg_to_rad(t_bank))
 	var e_align_tgt := clampf(phi / 90.0, -1.5, 1.5) if lateral > 0.10 else 0.0

@@ -60,6 +60,11 @@ func _ready() -> void:
 		left.add_child(_slider("Mouse sensitivity", 0.3, 3.0, _settings.mouse_sensitivity, func(v): _settings.mouse_sensitivity = v))
 		left.add_child(_slider("Field of view", 55.0, 90.0, _settings.fov, func(v): _settings.fov = v; if rig: rig.camera.fov = v))
 		left.add_child(_slider("Volume", 0.0, 1.0, _settings.master_volume, func(v): _settings.master_volume = v; _settings.apply()))
+		var rudder := CheckBox.new()
+		rudder.text = "Stronger rudder in mouse aim"
+		rudder.button_pressed = _settings.stronger_rudder
+		rudder.toggled.connect(func(on): _settings.stronger_rudder = on)
+		left.add_child(rudder)
 	_extra = VBoxContainer.new()
 	_extra.add_theme_constant_override("separation", 8)
 	left.add_child(_extra)

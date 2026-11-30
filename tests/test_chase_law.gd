@@ -82,3 +82,59 @@ func test_keys_take_over_and_hand_back() -> void:
 	var err := rad_to_deg((-ac.global_basis.z).angle_to(ac.pilot.aim_dir))
 	note("after handing back: nose %.2f deg off the (reset) aim" % err)
 	check(err < 1.0, "did not settle after the hand-back (%.2f deg)" % err)
+
+## Override mode: a held key takes over its own axis while the aim stays active; on release
+## the instructor flies back to the (unchanged) aim.
+func test_key_overrides_axis_and_returns_to_aim() -> void:
+	var ac := spawn(Content.aircraft("spitfire_mk5"), 1500.0, 120.0)
+	var aim := Vector3.FORWARD
+	ac.pilot.aim_dir = aim
+	ac.pilot.aim_active = true
+	await run(2.0)
+	# Pull up on the key with the aim still level ahead.
+	ac.pilot.pitch = 1.0
+	await run(1.5, func(): ac.pilot.aim_dir = aim)
+	var nose_up := rad_to_deg(asin(clampf((-ac.global_basis.z).y, -1.0, 1.0)))
+	ac.pilot.pitch = 0.0
+	var back := -1.0
+	for i in 8 * TICKS_PER_SECOND:
+		ac.pilot.aim_dir = aim
+		await tree.physics_frame
+		if back < 0.0 and rad_to_deg((-ac.global_basis.z).angle_to(aim)) < 5.0:
+			back = i / float(TICKS_PER_SECOND)
+	note("pitch key with a level aim: nose %.0f deg up; back within 5 deg of the aim after %.1f s" % [nose_up, back])
+	check(nose_up > 20.0, "pitch key did not override the instructor (nose %.0f deg)" % nose_up)
+	check(back > 0.0 and back < 6.0, "did not return to the aim after release")
+	# Roll key: the aircraft banks while the key is held, the aim stays.
+	ac.pilot.roll = 1.0
+	await run(1.0, func(): ac.pilot.aim_dir = aim)
+	var bank := rad_to_deg(absf(ac.bank_angle))
+	ac.pilot.roll = 0.0
+	note("roll key: bank %.0f deg" % bank)
+	check(bank > 40.0, "roll key did not override (bank %.0f deg)" % bank)
+
+## "Stronger rudder": a small sideways aim step is taken faster (more on the rudder, less
+## banking), and still settles without wobbling.
+func test_stronger_rudder_is_quicker_and_stable() -> void:
+	var results := {}
+	for boost in [false, true]:
+		var ac := spawn(Content.aircraft("spitfire_mk5"), 2000.0, 110.0)
+		ac.pilot.rudder_boost = boost
+		await run(1.5)
+		var fwd := -ac.global_basis.z
+		var aim := fwd.rotated(Vector3.UP, deg_to_rad(-5.0))   # 5 deg to the right
+		var t_hit := -1.0
+		var max_bank := 0.0
+		for i in 6 * TICKS_PER_SECOND:
+			ac.pilot.aim_dir = aim
+			await tree.physics_frame
+			max_bank = maxf(max_bank, rad_to_deg(absf(ac.bank_angle)))
+			if t_hit < 0.0 and rad_to_deg((-ac.global_basis.z).angle_to(aim)) < 1.5:
+				t_hit = i / float(TICKS_PER_SECOND)
+		var err := rad_to_deg((-ac.global_basis.z).angle_to(aim))
+		var yaw_rate := absf(ac.local_angular_velocity.y)
+		results[boost] = [t_hit, max_bank, err, yaw_rate]
+		note("%s rudder: within 1.5 deg after %.2f s, max bank %.0f deg, error after 6 s %.2f deg, yaw rate %.3f" % ["stronger" if boost else "normal", t_hit, max_bank, err, yaw_rate])
+		cleanup()
+	check(results[true][0] > 0.0 and results[true][0] < results[false][0] * 0.9, "stronger rudder not quicker")
+	check(results[true][2] < 0.5 and results[true][3] < 0.05, "stronger rudder does not settle")

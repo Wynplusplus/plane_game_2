@@ -14,6 +14,9 @@ var control: AeroControlComponent
 ## The first engine (instruments, sound) and all engines (thrust, damage, repair).
 var engine: PistonEngine3D
 var engines: Array[PistonEngine3D] = []
+## Instructor rudder gain with the player's "stronger rudder" setting (C: doubles the yaw
+## response to small aim offsets without oscillating, see tests/test_instructor.gd).
+const RUDDER_BOOST := 2.0
 var fuselage_drag: ParasiteDrag3D
 var surfaces: Dictionary = {}
 var visual: Node3D
@@ -151,6 +154,8 @@ func _physics_process(delta: float) -> void:
 	assist.instructor_enabled = pilot.mouse_aim
 	assist.aim_direction = pilot.aim_dir
 	assist.aim_active = pilot.aim_active
+	if "yaw_gain_scale" in assist:
+		assist.yaw_gain_scale = RUDDER_BOOST if pilot.rudder_boost else 1.0
 	# Highest ground along the next few seconds of flight path (terrain ahead, not just below).
 	var ground := -INF
 	for t: float in [0.0, 1.0, 2.0, 3.0, 4.5]:

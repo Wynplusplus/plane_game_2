@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.4 (2026-11-30)
+
+- **Stronger rudder in mouse aim** (Settings, or the Esc menu in flight): the instructor uses
+  twice the rudder, so small sideways corrections happen more on the rudder and less by
+  banking (a 5 deg aim step is taken about 20 % faster, still without wobble). It works
+  online too.
+
 ## 0.12.3 (2026-11-30)
 
 - Flight keys now **override** the mouse aim instead of switching it off: a held key takes
