@@ -35,7 +35,24 @@ players --HTTPS--> Caddy --> matchmaker <--HTTP poll (signed)-- battle servers <
 Players are anonymous: there are no accounts and no per-player data. Only the aircraft
 statistics are stored.
 
-## Setting up (Debian/Ubuntu VPS, 2–4 cores)
+## Quick install (IP address, no domain)
+
+`deploy/install.sh` sets up everything on a Debian/Ubuntu machine as root: packages, a
+`planegame` user, the matchmaker from the repository at a release tag, the verified release
+server build, the secret, systemd services and the firewall. The matchmaker then serves
+plain HTTP on port 8090. That's fine here: there are no accounts or passwords, and
+everything that matters is decided and signed on the server side.
+
+```sh
+scp deploy/install.sh root@<server>:
+ssh root@<server> sh install.sh --version v0.11.0 --public-address <server IP> --battles 2
+```
+
+Run it again with a newer `--version` to update; the database and the secret are kept. The
+official server runs at **77.42.18.89** with 2 battle servers, one per core. A full
+16-aircraft battle uses about a quarter of one of its cores.
+
+## Setting up by hand (Debian/Ubuntu VPS, 2–4 cores, with a domain and HTTPS)
 
 One 16-aircraft battle uses about one core. A 4-core VPS runs 3 battle servers plus the
 matchmaker.

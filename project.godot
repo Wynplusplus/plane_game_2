@@ -8,6 +8,7 @@ config/name="Plane Game 2"
 config/version="0.11.0"
 config/description="Realistic WWII air combat."
 config/icon="res://icon.svg"
+run/flush_stdout_on_print=true
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7")
 
