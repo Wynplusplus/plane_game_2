@@ -17,6 +17,8 @@ servers can add their own aircraft and maps.
   results), with bots filling empty places.
 - Online play: a server browser with LAN discovery and an optional master server, chat, a
   scoreboard and reconnecting. Joining players download the server's custom content.
+- Optional: show the original aircraft models from your own IL-2 Sturmovik 1946 install
+  (menu → Aircraft models). They stay on your computer; nothing of IL-2 is shipped.
 - Training, replays, two maps (Channel Coast, Alpine Valley), and content packs for new
   aircraft and maps (`docs/modding.md`).
 

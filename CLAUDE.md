@@ -5,7 +5,11 @@ Physics addon. Plan and milestones: `docs/plan.md` (M0–M9, done) and `docs/rel
 (R1–R5 toward 1.0). Progress: `PROGRESS.md`.
 
 ## Rules
-- Original game: never use another game's name, art, UI look or data files (`docs/legal.md`).
+- Original game: never ship another game's art, models, UI look or data files, and never use
+  another game's data for flight models or balance (`docs/legal.md`). The one exception is
+  optional: models the player imports from their own IL-2 1946 install through the separate
+  OpenIL2 exporter, kept in `user://il2_models/` and used for drawing only. Releases and the
+  repository contain none of them.
 - The addon in `addons/godot_aerodynamic_physics/` stays unmodified. Extend it by subclassing
   (`LiftSurface3D`, `ParasiteDrag3D`, `PistonEngine3D`, `InstructorAssist`).
 - Content is data, never code: aircraft, maps and gun types are JSON in content packs

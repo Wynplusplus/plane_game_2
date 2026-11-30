@@ -115,6 +115,6 @@
 		"ref_top_speed_alt_m": "A: ~21,700 ft",
 		"ref_climb_ms": "B: ~2,700 ft/min initial. TODO-verify",
 		"plane_elo": "C: seed from tools/seed_elo.gd (speed, climb, turn, firepower), set by hand; the official matchmaker adjusts it from battle results",
-		"il2_class": "name of the matching IL-2 1946 class, for imported models only (TODO-verify against an install)"
+		"il2_class": "name of the matching IL-2 1946 class (checked against an install), for imported models only"
 	}
 }

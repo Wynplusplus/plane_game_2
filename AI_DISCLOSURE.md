@@ -20,6 +20,10 @@ implementation.
   icon is a hand-written SVG, also produced by the assistant. No image-, audio- or
   model-generating AI was used. There are no external art or sound assets.
 
+- **The model importer** (`il2 export-aircraft` in OpenIL2) was written by the assistant
+  too. The models it imports are the original IL-2 1946 artwork from the player's own install,
+  so they are not AI-generated, and they are not part of this repository or of the releases.
+
 ## What was not
 
 - **The flight model** is the third-party Godot Aerodynamic Physics addon (MIT), included

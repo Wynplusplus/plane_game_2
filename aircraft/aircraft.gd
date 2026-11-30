@@ -15,7 +15,8 @@ var engine: PistonEngine3D
 var fuselage_drag: ParasiteDrag3D
 var surfaces: Dictionary = {}
 var visual: Node3D
-var _prop_visual: Node3D
+var _propellers: Array[Node3D] = []
+var _prop_axis := Vector3.FORWARD
 var weapons: Weapons
 var damage: DamageModel
 var gear: LandingGear
@@ -167,8 +168,10 @@ func _physics_process(delta: float) -> void:
 	var felt := (linear_acceleration - current_gravity).dot(global_basis.y) / 9.81
 	if is_finite(felt):
 		g_load = lerpf(g_load, felt, 0.15)
-	if _prop_visual:
-		_prop_visual.rotate_object_local(Vector3.FORWARD, minf(engine.throttle, 1.0) * 60.0 * delta + 5.0 * delta)
+	var spin := minf(engine.throttle, 1.0) * 60.0 * delta + 5.0 * delta
+	for p in _propellers:
+		if is_instance_valid(p):
+			p.rotate_object_local(_prop_axis, spin)
 
 # --- construction -----------------------------------------------------------------------
 
@@ -373,4 +376,5 @@ func _zone(part: String, size: Vector3, pos: Vector3) -> void:
 func _build_visual() -> void:
 	visual = ModelBuilder.build(spec)
 	add_child(visual)
-	_prop_visual = visual.get_node("Prop")
+	_propellers.assign(visual.get_meta("propellers", []))
+	_prop_axis = visual.get_meta("prop_axis", Vector3.FORWARD)

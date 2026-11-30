@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-30 · Official server live; models from the player's IL-2 1946 install
+- The official server runs at 77.42.18.89: the matchmaker on :8090 and 2 battle servers,
+  set up with `deploy/install.sh` (one command, re-run to update). A live test client
+  queued and joined a 16-aircraft battle; a full battle uses ~27 % of one server core.
+- OpenIL2 `il2 export-aircraft` (GPL, separate program, tools-v0.1.0) writes glTF models
+  plus an index from an IL-2 1946 install: all 241 flyable aircraft in under a minute.
+- Menu → Aircraft models: finds the install (Heroic/GOG/Steam), downloads the pinned
+  exporter (checked against its SHA-256), imports into `user://il2_models/`, removes the models again, or
+  switches them off. `ModelBuilder` uses an imported model when the aircraft's
+  `il2_class` has one (propellers spin), otherwise the placeholder. Visual only.
+
 ## 2026-11-30 · Plane elo (0.11.0)
 - Battle ratings became **plane elo**: an integer 0–100 per aircraft (`plane_elo`), seeded
   by hand with `tools/seed_elo.gd`. Official battles span 10 points; the matchmaker moves a

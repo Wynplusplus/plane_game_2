@@ -68,6 +68,7 @@ func _ready() -> void:
 	_pages.multiplayer = _multiplayer_page()
 	_pages.welcome = _welcome_page()
 	_pages.official = _official_page()
+	_pages.models = _models_page()
 	for p in _pages.values():
 		add_child(p)
 	_show("main" if _settings.first_run_done or DisplayServer.get_name() == "headless" else "welcome")
@@ -161,6 +162,7 @@ func _main_page() -> Control:
 	box.add_child(_button("Training", _training))
 	box.add_child(_button("Watch last replay", func(): _start_battle("replay")))
 	box.add_child(_button("Free flight", _free_flight))
+	box.add_child(_button("Aircraft models", func(): _show("models")))
 	box.add_child(_button("Settings", func(): _show("settings")))
 	box.add_child(_button("Key bindings", func(): _show("bindings")))
 	box.add_child(_button("Quit", func(): get_tree().quit()))
@@ -254,6 +256,62 @@ func _refresh_official() -> void:
 		var b: Button = _official_buttons[id]
 		b.text = "%s   plane elo %d" % [spec.display_name, int(official_elo.get(id, spec.plane_elo))]
 		b.button_pressed = id == _official_pick
+
+## Imports aircraft models from the player's own IL-2 Sturmovik 1946 install.
+func _models_page() -> Control:
+	var p := _panel(Rect2(300, 130, 900, 560))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 9)
+	col.add_child(_label("Aircraft models from IL-2 Sturmovik 1946", 22))
+	var intro := _label("Plane Game 2 comes with simple built-in models. If you own IL-2 Sturmovik 1946 (GOG or Steam), you can show its aircraft models instead. They are read from your installed copy and stay on this computer: they are never shared with other players or uploaded. Flight, damage and online battles stay exactly the same.", 14)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.custom_minimum_size = Vector2(840, 0)
+	col.add_child(intro)
+	col.add_child(_label("IL-2 Sturmovik 1946 folder", 15))
+	var path := LineEdit.new()
+	var found := ModelImport.candidates()
+	path.text = _settings.battle.get("il2_path", found[0] if not found.is_empty() else "")
+	path.placeholder_text = "the folder that holds files.SFS"
+	col.add_child(path)
+	var status := _label("", 15)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size = Vector2(840, 50)
+	col.add_child(status)
+	var importer := ModelImport.new()
+	add_child(importer)
+	var refresh := func():
+		var n := ImportedModels.count()
+		status.text = ("%d imported aircraft models are in use." % n) if n > 0 else "No imported models: the built-in models are used."
+		if not ModelImport.is_install(path.text.strip_edges()):
+			status.text += "\nNo IL-2 Sturmovik 1946 install found at that folder yet."
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(_button("Download the importer", func():
+		status.text = "Downloading the importer (OpenIL2 tools, about 3 MB, open source under the GPL) ..."
+		importer.download_tool()))
+	row.add_child(_button("Import models", func():
+		_settings.battle.il2_path = path.text.strip_edges()
+		_settings.save_settings()
+		importer.run(path.text.strip_edges())))
+	row.add_child(_button("Remove imported models", func():
+		ImportedModels.remove_all()
+		refresh.call()))
+	col.add_child(row)
+	var use := CheckBox.new()
+	use.text = "Use imported models"
+	use.button_pressed = _settings.use_imported_models
+	use.toggled.connect(func(on):
+		_settings.use_imported_models = on
+		_settings.save_settings())
+	col.add_child(use)
+	col.add_child(_button("Back", func(): _show("main")))
+	p.add_child(col)
+	importer.progress.connect(func(t: String, _n: int): status.text = t)
+	importer.finished.connect(func(_ok: bool, t: String):
+		refresh.call()
+		status.text = t + "\n" + status.text)
+	p.visibility_changed.connect(func(): if p.visible: refresh.call())
+	return p
 
 ## First start: name and mouse feel, then training or straight to the menu.
 func _welcome_page() -> Control:

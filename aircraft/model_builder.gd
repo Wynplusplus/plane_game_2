@@ -10,7 +10,24 @@ const FUSELAGE_PROFILE := [
 ]
 const RING_SEGMENTS := 14
 
+## The aircraft's visual: the model imported from the player's IL-2 1946 install when there is
+## one (and imported models are switched on), otherwise the built-in placeholder below.
+## Meta "propellers": the nodes to spin; "prop_axis": their local spin axis.
 static func build(spec: AircraftSpec) -> Node3D:
+	if ImportedModels.enabled() and ImportedModels.has_model(spec.il2_class):
+		var model := ImportedModels.instantiate(spec.il2_class)
+		if model != null:
+			var root := Node3D.new()
+			root.name = "Visual"
+			root.add_child(model)
+			root.set_meta("propellers", ImportedModels.propellers(model))
+			root.set_meta("prop_axis", Vector3.RIGHT)
+			root.set_meta("imported", true)
+			return root
+	return build_placeholder(spec)
+
+## Original low-poly model from the spec numbers (always available).
+static func build_placeholder(spec: AircraftSpec) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Visual"
 	var paint := StandardMaterial3D.new()
@@ -90,6 +107,9 @@ static func build(spec: AircraftSpec) -> Node3D:
 		blade.position = Vector3(0, spec.prop_diameter * 0.25, 0)
 		holder.add_child(blade)
 		prop.add_child(holder)
+	var props: Array[Node3D] = [root.get_node("Prop") as Node3D]
+	root.set_meta("propellers", props)
+	root.set_meta("prop_axis", Vector3.FORWARD)
 	return root
 
 ## Root chord that gives `area` for the planform.
