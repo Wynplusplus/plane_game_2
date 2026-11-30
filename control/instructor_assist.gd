@@ -53,6 +53,10 @@ var yaw_gain_scale := 1.0
 ## Player's "instructor response": scales how firmly and quickly the nose is flown to the aim
 ## (pitch/yaw/roll gains, bank and output slew). 1 = the tuned law.
 var response_scale := 1.0
+## "chase" (the hand-tuned law) or "neural" (NeuralLaw, a trained network).
+var law_mode := "chase"
+var neural: NeuralLaw
+
 var EVOLVED_ALIGN_HOLD_DEG := 5.0
 var ROLL_RATE_SMOOTHING := 0.06  # s
 var ROLL_DAMPING := 0.1
@@ -128,10 +132,13 @@ func update(delta: float) -> void:
 			_reset_law()
 			_engage = 0.0
 		_engage = move_toward(_engage, 1.0, delta / MANUAL_RETURN_TIME)
-		var stick := _chase(_ground_safe_direction(aim_direction.normalized()), delta)
+		var safe_aim := _ground_safe_direction(aim_direction.normalized())
+		var stick := _chase(safe_aim, delta)
 		# Original convention -> this project: +pitch nose up, +roll left, +yaw nose left.
-		# Manual keys (neutral on release) blend out as the chase eases back in.
 		var chase := Vector3(-stick.x, -stick.y, -stick.z)
+		if law_mode == "neural" and _neural_ready():
+			chase = neural.step(self, safe_aim, delta, chase)
+		# Manual keys (neutral on release) blend out as the chase eases back in.
 		# Keys override their own axis while the aim stays active (and the integrators of an
 		# overridden axis don't wind up against the pilot).
 		var manual := control_input
@@ -149,7 +156,14 @@ func update(delta: float) -> void:
 	_aim_was_active = aim_active
 	flight_assist(delta)
 
+func _neural_ready() -> bool:
+	if neural == null:
+		neural = NeuralLaw.new()
+	return neural.ready()
+
 func _reset_law() -> void:
+	if neural != null:
+		neural.reset()
 	_prev_fwd_valid = false
 	_prev_aim_valid = false
 	_prev_az_err_valid = false

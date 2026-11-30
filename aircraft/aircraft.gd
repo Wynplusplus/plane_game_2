@@ -159,6 +159,8 @@ func _physics_process(delta: float) -> void:
 	assist.aim_active = pilot.aim_active
 	if "yaw_gain_scale" in assist:
 		assist.yaw_gain_scale = RUDDER_BOOST if pilot.rudder_boost else 1.0
+	if "law_mode" in assist:
+		assist.law_mode = "neural" if pilot.neural_aim else "chase"
 	if "response_scale" in assist:
 		assist.response_scale = pow(RESPONSE_RANGE, (clampf(pilot.response, 0.0, 1.0) - 0.5) * 2.0)
 	# Stronger push: the instructor may use more of the negative-g range (C: 60 % of the

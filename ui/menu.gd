@@ -523,6 +523,12 @@ func _settings_page() -> Control:
 	keys.selected = 1 if _settings.key_mode == "handoff" else 0
 	keys.item_selected.connect(func(i): _settings.key_mode = "handoff" if i == 1 else "override")
 	col.add_child(keys)
+	var law := OptionButton.new()
+	law.add_item("Mouse aim: instructor (hand-tuned)")
+	law.add_item("Mouse aim: neural network (trained for the quickest settle)")
+	law.selected = 1 if _settings.aim_law == "neural" else 0
+	law.item_selected.connect(func(i): _settings.aim_law = "neural" if i == 1 else "instructor")
+	col.add_child(law)
 	for item: Array in [["Stronger rudder in mouse aim", "stronger_rudder"], ["Invert mouse Y", "invert_y"], ["Fullscreen", "fullscreen"], ["Vertical sync", "vsync"], ["Shadows", "shadows"], ["Clouds", "clouds"], ["Colour-blind team colours (blue / orange)", "colorblind"]]:
 		var c := CheckBox.new()
 		c.text = item[0]

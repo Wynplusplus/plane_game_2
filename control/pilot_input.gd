@@ -24,6 +24,8 @@ var fire_primary: bool = false
 var fire_secondary: bool = false
 ## Mouse aim: the instructor uses a stronger rudder (the player's "stronger rudder" setting).
 var rudder_boost: bool = false
+## Mouse aim: fly with the trained neural network law instead of the chase law.
+var neural_aim: bool = false
 ## Mouse aim: instructor response, 0 smooth .. 0.5 normal .. 1 sharp (player setting).
 var response: float = 0.5
 ## Mouse aim: the instructor may push harder (always on for players, off for bots).

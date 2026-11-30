@@ -205,7 +205,7 @@ func _draw() -> void:
 		mode = "keys" if controller.keys_active else ("instructor + keys" if controller.overriding else "instructor")
 	lines.append("MODE %s" % mode)
 	if controller.mouse_aim:
-		lines.append("LAW  %s" % ("wt-mouse-aim" if aircraft.law == "chase" else "legacy"))
+		lines.append("LAW  %s" % ("neural network" if aircraft.pilot.neural_aim and aircraft.law == "chase" else ("wt-mouse-aim" if aircraft.law == "chase" else "legacy")))
 	var cn := aircraft.weapons.total_ammo("cannon")
 	var mg := aircraft.weapons.total_ammo("mg")
 	var ammo := ""

@@ -3,3 +3,5 @@
 /export/
 /movie/
 /recordings/
+tools/nn/run/
+tools/nn/.venv/

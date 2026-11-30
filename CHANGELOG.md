@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.0 (2026-11-30)
+
+- New mouse-aim mode: a neural network trained to bring the nose onto the aim and settle there
+  in the least time. Choose "Mouse aim: neural network" in Settings or tick "Neural network
+  mouse aim" in the Esc menu; the hand-tuned instructor stays the default.
+  - The network corrects the instructor's commands from the aim and the aircraft's state.
+    Within 2 degrees of the aim its correction fades out and the instructor holds the aim.
+    The g and AoA limiters, ground avoidance and the key override work as before.
+  - Trained with evolution strategies in the game's own physics on 16 aircraft
+    (`tools/nn/train.py`). It also flies aircraft it never trained on.
+  - Validation flights (lower is better): 2.55 against 3.40 for the instructor; 3.00 against
+    3.75 on the untrained aircraft. A Spitfire reaches a 30 degree aim in 1.5 s instead of
+    2.2 s, and a 90 degree aim in 4.9 s instead of 6.9 s.
+- Network protocol unchanged (4). Online, the neural mode needs a 0.14 server; a 0.13 server
+  flies your aircraft with the instructor.
+
 ## 0.13.1 (2026-11-30)
 
 - HUD: pitch, roll and yaw commands (what goes to the control surfaces, after the instructor)

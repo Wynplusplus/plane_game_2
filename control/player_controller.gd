@@ -117,6 +117,7 @@ func _physics_process(delta: float) -> void:
 		keys_override = settings.key_mode != "handoff"
 		p.rudder_boost = settings.stronger_rudder
 		p.response = settings.instructor_response
+		p.neural_aim = settings.aim_law == "neural"
 		p.push_boost = true   # players always get the stronger push; bots keep the normal limit
 	overriding = mouse_aim and keys_override and any_key
 	var manual := mouse_aim and not keys_override and (any_key or _manual_hold > 0.0)

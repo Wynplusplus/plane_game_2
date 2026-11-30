@@ -51,10 +51,11 @@ func test_malformed_data_is_rejected() -> void:
 	src.rudder_boost = true
 	src.push_boost = true
 	src.response = 0.8
+	src.neural_aim = true
 	var enc := Wire.encode_input(77, src)
 	check(Wire.decode_input(enc, p) == 77, "seq lost")
 	check(p.aim_dir.angle_to(src.aim_dir) < 0.001 and absf(p.pitch - 0.5) < 0.001 and absf(p.throttle - 1.1) < 0.01 and p.fire_primary and p.gear_down \
-		and p.rudder_boost and p.push_boost and absf(p.response - 0.8) < 0.01, "input not round-tripped")
+		and p.rudder_boost and p.push_boost and absf(p.response - 0.8) < 0.01 and p.neural_aim, "input not round-tripped")
 	# Hostile values stay in range.
 	var evil := enc.duplicate()
 	evil.encode_u8(17, 255)
