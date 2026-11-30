@@ -138,3 +138,24 @@ func test_stronger_rudder_is_quicker_and_stable() -> void:
 		cleanup()
 	check(results[true][0] > 0.0 and results[true][0] < results[false][0] * 0.9, "stronger rudder not quicker")
 	check(results[true][2] < 0.5 and results[true][3] < 0.05, "stronger rudder does not settle")
+
+## "Stronger push": a full push reaches clearly more negative g than the aircraft's own
+## negative limit allows by default (at 400 km/h the Spitfire's wing stalls near -3.5 g, so
+## the gain is the aerodynamic limit, not the 60 % cap).
+func test_stronger_push_reaches_more_negative_g() -> void:
+	var peaks := {}
+	for boost in [false, true]:
+		var ac := spawn(Content.aircraft("spitfire_mk5"), 3000.0, 110.0)
+		ac.pilot.push_boost = boost
+		await run(0.5)
+		var peak := 1.0
+		for i in 2 * TICKS_PER_SECOND:
+			ac.pilot.pitch = -1.0
+			ac.pilot.aim_dir = -ac.global_basis.z
+			await tree.physics_frame
+			peak = minf(peak, ac.g_load)
+		peaks[boost] = peak
+		cleanup()
+	note("full push: %.1f g normal, %.1f g with stronger push (Spitfire limits +7.5 / -3.0 g)" % [peaks[false], peaks[true]])
+	check(peaks[true] < peaks[false] - 0.6, "stronger push not stronger")
+	check(peaks[true] > -5.0, "push beyond 60 %% of the positive limit")

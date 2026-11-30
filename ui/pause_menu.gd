@@ -65,6 +65,11 @@ func _ready() -> void:
 		rudder.button_pressed = _settings.stronger_rudder
 		rudder.toggled.connect(func(on): _settings.stronger_rudder = on)
 		left.add_child(rudder)
+		var push := CheckBox.new()
+		push.text = "Stronger push (more negative g)"
+		push.button_pressed = _settings.stronger_push
+		push.toggled.connect(func(on): _settings.stronger_push = on)
+		left.add_child(push)
 	_extra = VBoxContainer.new()
 	_extra.add_theme_constant_override("separation", 8)
 	left.add_child(_extra)

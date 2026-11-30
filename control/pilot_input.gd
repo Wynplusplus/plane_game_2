@@ -24,6 +24,8 @@ var fire_primary: bool = false
 var fire_secondary: bool = false
 ## Mouse aim: the instructor uses a stronger rudder (the player's "stronger rudder" setting).
 var rudder_boost: bool = false
+## Mouse aim: the instructor may push harder (the player's "stronger push" setting).
+var push_boost: bool = false
 
 func copy_from(other: PilotInput) -> void:
 	mouse_aim = other.mouse_aim

@@ -116,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	if settings:
 		keys_override = settings.key_mode != "handoff"
 		p.rudder_boost = settings.stronger_rudder
+		p.push_boost = settings.stronger_push
 	overriding = mouse_aim and keys_override and any_key
 	var manual := mouse_aim and not keys_override and (any_key or _manual_hold > 0.0)
 	if keys_active and not manual:

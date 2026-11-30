@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.9 (2026-11-30)
+
+- New setting "Stronger push (more negative g) in mouse aim", on by default (Settings and the
+  Esc menu). The instructor may push to 60 % of the aircraft's positive g limit instead of its
+  own negative limit, e.g. the Spitfire's full push goes from -2.6 g to about -3.4 g, where
+  its wing reaches its limit. Bots keep the normal limits.
+
 ## 0.12.8 (2026-11-30)
 
 - Online: clients process server updates every physics step, so other aircraft move
