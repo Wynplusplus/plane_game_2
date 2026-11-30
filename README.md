@@ -19,7 +19,8 @@ servers can add their own aircraft and maps.
 - Online play: a server browser with LAN discovery and an optional master server, chat, a
   scoreboard and reconnecting. Joining players download the server's custom content.
 - Optional: show the original aircraft models from your own IL-2 Sturmovik 1946 install
-  (menu → Aircraft models). They stay on your computer; nothing of IL-2 is shipped.
+  (menu → Aircraft models, guide: [docs/il2-models.md](docs/il2-models.md)). They stay on your
+  computer; nothing of IL-2 is shipped.
 - Training, replays, two maps (Channel Coast, Alpine Valley), and content packs for new
   aircraft and maps (`docs/modding.md`).
 
@@ -62,6 +63,8 @@ clicks **Host battle**, or runs a dedicated server: see [docs/hosting.md](docs/h
 
 ## Modding and hosting
 
+- [docs/il2-models.md](docs/il2-models.md): setting up the original IL-2 1946 aircraft models
+  from your own copy.
 - [docs/modding.md](docs/modding.md): content packs (aircraft, maps and guns as JSON).
 - [docs/hosting.md](docs/hosting.md): dedicated servers, `server.cfg`, the console, the
   master server.
