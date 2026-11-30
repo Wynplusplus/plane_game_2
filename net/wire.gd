@@ -109,8 +109,9 @@ static func decode_snapshot(b: PackedByteArray) -> Array:
 	return [b.decode_float(0), b.decode_float(4), b.decode_s32(8), b.decode_s32(12), planes, b.decode_s16(16)]
 
 ## Pilot input: seq u32, flags u8 (1 mouse aim, 2 aim active, 4 gear down, 8 fire 1,
-## 16 fire 2, 32 stronger rudder, 64 stronger push), aim 3 x s16, pitch/yaw/roll 3 x s16, throttle u8, flaps u8, brake u8.
-const INPUT_SIZE := 4 + 1 + 6 + 6 + 3
+## 16 fire 2, 32 stronger rudder, 64 stronger push), aim 3 x s16, pitch/yaw/roll 3 x s16, throttle u8, flaps u8, brake u8,
+## instructor response u8.
+const INPUT_SIZE := 4 + 1 + 6 + 6 + 3 + 1
 
 static func encode_input(seq: int, p: PilotInput) -> PackedByteArray:
 	var b := PackedByteArray()
@@ -128,6 +129,7 @@ static func encode_input(seq: int, p: PilotInput) -> PackedByteArray:
 	b.encode_u8(17, clampi(roundi(p.throttle * 200.0), 0, 255))
 	b.encode_u8(18, clampi(roundi(p.flaps * 255.0), 0, 255))
 	b.encode_u8(19, clampi(roundi(p.brake * 255.0), 0, 255))
+	b.encode_u8(20, clampi(roundi(p.response * 255.0), 0, 255))
 	return b
 
 ## Applies a received input to `p` (values clamped to their legal ranges). Returns the
@@ -152,4 +154,5 @@ static func decode_input(b: PackedByteArray, p: PilotInput) -> int:
 	p.throttle = minf(b.decode_u8(17) / 200.0, 1.1)
 	p.flaps = b.decode_u8(18) / 255.0
 	p.brake = b.decode_u8(19) / 255.0
+	p.response = b.decode_u8(20) / 255.0
 	return b.decode_u32(0)

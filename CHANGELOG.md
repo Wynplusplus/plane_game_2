@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.0 (2026-11-30)
+
+- Mouse aim: zooming slows the mouse down to match the magnification, so the aim circle moves
+  as far on screen as without zoom (fine aiming while zoomed is no longer twitchy).
+- New slider "Instructor response (smooth .. sharp)" in Settings and the Esc menu. The middle
+  is the previous behaviour; smooth flies the nose to the aim more gently, sharp more firmly
+  (Spitfire, 15 degree aim change: 1.8 / 1.3 / 0.9 s). Heavy aircraft keep their full roll
+  authority on smooth.
+- Network protocol 4 (the input carries the response setting): 0.12 clients and servers can't
+  play with 0.13 ones; update both.
+
 ## 0.12.10 (2026-11-30)
 
 - Stronger push in mouse aim, always on (0.12.9 had it as a setting; the setting is gone). The

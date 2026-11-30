@@ -159,3 +159,54 @@ func test_stronger_push_reaches_more_negative_g() -> void:
 	note("full push: %.1f g normal, %.1f g with stronger push (Spitfire limits +7.5 / -3.0 g)" % [peaks[false], peaks[true]])
 	check(peaks[true] < peaks[false] - 0.6, "stronger push not stronger")
 	check(peaks[true] > -5.0, "push beyond 60 %% of the positive limit")
+
+## Instructor response: smooth (0) and sharp (1) both settle on a 15 deg aim change without
+## oscillating, and sharp gets there sooner than normal, normal sooner than smooth.
+func test_instructor_response_range() -> void:
+	var t := {}
+	for r in [0.0, 0.5, 1.0]:
+		var ac := spawn(Content.aircraft("spitfire_mk5"), 2000.0, 110.0)
+		ac.pilot.response = r
+		await run(1.5)
+		var fwd := -ac.global_basis.z
+		var aim := fwd.rotated(Vector3.UP, deg_to_rad(-15.0)).rotated(ac.global_basis.x, deg_to_rad(5.0))
+		var t_hit := -1.0
+		var overshoot := 0.0
+		var prev := 99.0
+		var crossings := 0
+		for i in 8 * TICKS_PER_SECOND:
+			ac.pilot.aim_dir = aim
+			await tree.physics_frame
+			var err := rad_to_deg((-ac.global_basis.z).angle_to(aim))
+			if t_hit < 0.0 and err < 1.5:
+				t_hit = i / float(TICKS_PER_SECOND)
+			if t_hit >= 0.0:
+				overshoot = maxf(overshoot, err)
+				if (err > 1.5) != (prev > 1.5):
+					crossings += 1
+			prev = err
+		var final := rad_to_deg((-ac.global_basis.z).angle_to(aim))
+		var rates := ac.local_angular_velocity.length()
+		t[r] = t_hit
+		note("response %.1f: within 1.5 deg after %.2f s, worst error after that %.2f deg, re-crossings %d, final %.2f deg, body rate %.3f" % [r, t_hit, overshoot, crossings, final, rates])
+		check(t_hit > 0.0 and final < 0.6 and rates < 0.05, "response %.1f does not settle" % r)
+		check(crossings <= 2, "response %.1f oscillates" % r)
+		cleanup()
+	check(t[1.0] < t[0.5] and t[0.5] < t[0.0], "response not ordered: %s" % [t])
+
+## Zoomed, the same mouse movement turns the aim proportionally less (same distance on screen).
+func test_zoom_scales_mouse_aim() -> void:
+	if world == null:
+		make_world()
+	var rig := MouseAimRig.new()
+	world.add_child(rig)
+	var turns := []
+	for fov in [rig.base_fov, MouseAimRig.ZOOM_FOV]:
+		rig.camera.fov = fov
+		rig.aim_basis = Basis()
+		rig.apply_mouse(Vector2(100, 0))
+		turns.append(rad_to_deg(Vector3.FORWARD.angle_to(rig.aim_direction())))
+	var expected: float = tan(deg_to_rad(MouseAimRig.ZOOM_FOV) * 0.5) / tan(deg_to_rad(rig.base_fov) * 0.5)
+	note("100 px: %.2f deg unzoomed, %.2f deg zoomed (ratio %.2f, expected %.2f)" % [turns[0], turns[1], turns[1] / turns[0], expected])
+	check(absf(turns[1] / turns[0] - expected) < 0.02, "zoomed aim not scaled")
+	rig.queue_free()

@@ -23,7 +23,7 @@ signal connection_failed
 signal disconnected
 signal refused(reason: String)
 
-const PROTOCOL := 3              # bump when the messages change; clients must match
+const PROTOCOL := 4              # bump when the messages change; clients must match
 const DEFAULT_PORT := 24680
 const SNAPSHOT_EVERY := 4        # physics ticks (120 Hz) -> 30 Hz
 const DAMAGE_EVERY := 12         # ticks -> 10 Hz

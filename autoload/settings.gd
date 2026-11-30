@@ -23,6 +23,8 @@ var use_imported_models: bool = true      # aircraft models imported from an IL-
 var key_mode: String = "override"
 ## Mouse aim: the instructor uses a stronger rudder (quicker, more yaw-led aiming).
 var stronger_rudder: bool = false
+## Mouse aim: instructor response, 0 smooth .. 0.5 normal .. 1 sharp.
+var instructor_response: float = 0.5
 ## Gamepad / HOTAS: deadzone, response curve (0 linear .. 1 strong expo), absolute
 ## throttle axis index (-1 = none; HOTAS throttles are often axis 2) and its inversion.
 var joy_deadzone: float = 0.08
@@ -66,6 +68,7 @@ func load_settings() -> void:
 	var km: Variant = cfg.get_value("controls", "key_mode", key_mode)
 	key_mode = km if km in ["override", "handoff"] else "override"
 	stronger_rudder = _flag(cfg, "controls", "stronger_rudder", stronger_rudder)
+	instructor_response = clampf(_num(cfg, "controls", "instructor_response", instructor_response), 0.0, 1.0)
 	var b: Variant = cfg.get_value("game", "battle", {})
 	if b is Dictionary:
 		for k: Variant in b:
@@ -100,6 +103,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "use_imported_models", use_imported_models)
 	cfg.set_value("controls", "key_mode", key_mode)
 	cfg.set_value("controls", "stronger_rudder", stronger_rudder)
+	cfg.set_value("controls", "instructor_response", instructor_response)
 	cfg.set_value("joystick", "deadzone", joy_deadzone)
 	cfg.set_value("joystick", "curve", joy_curve)
 	cfg.set_value("joystick", "throttle_axis", joy_throttle_axis)

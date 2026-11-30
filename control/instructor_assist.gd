@@ -50,6 +50,9 @@ var YAW_WEAK_FADE := 1.0
 var YAW_GAIN := 1.0
 ## Multiplies the rudder command (the player's "stronger rudder" setting; 1 = as tuned).
 var yaw_gain_scale := 1.0
+## Player's "instructor response": scales how firmly and quickly the nose is flown to the aim
+## (pitch/yaw/roll gains, bank and output slew). 1 = the tuned law.
+var response_scale := 1.0
 var EVOLVED_ALIGN_HOLD_DEG := 5.0
 var ROLL_RATE_SMOOTHING := 0.06  # s
 var ROLL_DAMPING := 0.1
@@ -306,19 +309,19 @@ func _chase(aim_dir: Vector3, dt: float) -> Vector3:
 	if _settle_ok and absf(az_err) < 0.5 and absf(t_bank) < 1e-3:
 		t_bank = clampf(8.0 * az_err, -4.0, 4.0) * hdg_conf
 		settle_on = true
-	t_bank = move_toward(_t_bank_slewed, t_bank, BANK_SLEW_RATE * dt)
+	t_bank = move_toward(_t_bank_slewed, t_bank, BANK_SLEW_RATE * response_scale * dt)
 	_t_bank_slewed = t_bank
 
 	var pull_taper := clampf(absf(az_err) / maxf(0.5, COORD_PULL_RELEASE_ANGLE), 0.0, 1.0)
 	var coord_pull := clampf(COORD_PULL_GAIN * absf(sin(deg_to_rad(t_bank))) * pull_taper * assist, 0.0, COORD_PULL_CAP)
 
-	var p_err := -local.y * SENS * fine_gain * pull_gate
+	var p_err := -local.y * SENS * response_scale * fine_gain * pull_gate
 	p_err *= maxf(0.3, _pitch_eff) if _pitch_eff >= P_EFF_REV_THRESH else _pitch_eff
 	var tgt_p := clampf(((p_err - coord_pull) * q_sched + _i_pitch + pitch_rate * pitch_damp) * PITCH_GAIN, -1.0, 1.0)
 
 	var yaw_scale := lerpf(1.0, TURN_YAW_SCALE, big_turn)
 	var yaw_weak_fade := 1.0 - YAW_WEAK_FADE * assist
-	var y_err := local.x * SENS * fine_gain * yaw_scale * yaw_weak_fade
+	var y_err := local.x * SENS * response_scale * fine_gain * yaw_scale * yaw_weak_fade
 	var tgt_y := clampf((y_err + _i_yaw - yaw_rate * DAMP) * YAW_GAIN * yaw_gain_scale, -1.0, 1.0)
 
 	var e_fine := right.y + sin(deg_to_rad(t_bank))
@@ -332,7 +335,7 @@ func _chase(aim_dir: Vector3, dt: float) -> Vector3:
 	blend_weight *= (1.0 - below_suppress)
 	var roll_err := lerpf(e_fine, _e_align_slew, blend_weight)
 	_roll_rate_filt += (dt / (ROLL_RATE_SMOOTHING + dt)) * (roll_rate - _roll_rate_filt)
-	var tgt_r := clampf((roll_err - _roll_rate_filt * ROLL_DAMPING) * ROLL_GAIN, -1.0, 1.0)
+	var tgt_r := clampf((roll_err - _roll_rate_filt * ROLL_DAMPING) * ROLL_GAIN * maxf(response_scale, 1.0), -1.0, 1.0)
 
 	# ---- Condition: AoA gates (cut only the command driving AoA outward), recovery bias ---
 	tgt_p *= aoa_gate_up if tgt_p < 0.0 else aoa_gate_dn
@@ -341,7 +344,7 @@ func _chase(aim_dir: Vector3, dt: float) -> Vector3:
 		tgt_p = clampf(tgt_p + 0.5 * tanh(aoa_recover * 0.5), -1.0, 1.0)
 
 	# Output slew limit.
-	var slew := OUTPUT_SLEW * dt
+	var slew := OUTPUT_SLEW * response_scale * dt
 	_out.x = move_toward(_out.x, tgt_p, slew)
 	_out.y = move_toward(_out.y, tgt_y, slew)
 	_out.z = move_toward(_out.z, tgt_r, slew)

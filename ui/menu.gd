@@ -496,6 +496,7 @@ func _settings_page() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	col.add_child(_slider_row("Mouse sensitivity", 0.3, 3.0, 0.05, _settings.mouse_sensitivity, func(v): _settings.mouse_sensitivity = v))
+	col.add_child(_slider_row("Instructor response (smooth .. sharp)", 0.0, 1.0, 0.05, _settings.instructor_response, func(v): _settings.instructor_response = v))
 	col.add_child(_slider_row("Field of view", 55.0, 90.0, 1.0, _settings.fov, func(v): _settings.fov = v))
 	col.add_child(_slider_row("Volume", 0.0, 1.0, 0.05, _settings.master_volume, func(v): _settings.master_volume = v))
 	col.add_child(_slider_row("Stick response curve", 0.0, 1.0, 0.05, _settings.joy_curve, func(v): _settings.joy_curve = v))

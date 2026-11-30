@@ -54,12 +54,21 @@ func aim_direction() -> Vector3:
 func apply_mouse(relative: Vector2) -> void:
 	if invert_y:
 		relative.y = -relative.y
+	# Zooming magnifies the view: turn the aim proportionally less, so the circle moves as far
+	# on screen per mouse movement as without zoom.
+	var s := sensitivity * zoom_factor()
 	if free_look:
-		look_offset -= relative * sensitivity
+		look_offset -= relative * s
 		look_offset.y = clampf(look_offset.y, -1.4, 1.4)
 		return
-	aim_basis = Basis(Vector3.UP, -relative.x * sensitivity) * aim_basis
-	aim_basis = (aim_basis * Basis(Vector3.RIGHT, -relative.y * sensitivity)).orthonormalized()
+	aim_basis = Basis(Vector3.UP, -relative.x * s) * aim_basis
+	aim_basis = (aim_basis * Basis(Vector3.RIGHT, -relative.y * s)).orthonormalized()
+
+## Screen magnification relative to the normal field of view (1 unzoomed, < 1 zoomed).
+func zoom_factor() -> float:
+	if camera == null or base_fov <= 0.0:
+		return 1.0
+	return tan(deg_to_rad(camera.fov) * 0.5) / tan(deg_to_rad(base_fov) * 0.5)
 
 func _process(delta: float) -> void:
 	free_look = Input.is_action_pressed("free_look") or keys_free_look

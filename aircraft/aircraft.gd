@@ -18,6 +18,8 @@ var engines: Array[PistonEngine3D] = []
 ## response to small aim offsets without oscillating, see tests/test_instructor.gd).
 const RUDDER_BOOST := 2.0
 const PUSH_BOOST := 0.6
+## Instructor response 0 / 0.5 / 1 -> gain scale 1/RESPONSE_RANGE / 1 / RESPONSE_RANGE.
+const RESPONSE_RANGE := 1.6
 var fuselage_drag: ParasiteDrag3D
 var surfaces: Dictionary = {}
 var visual: Node3D
@@ -157,6 +159,8 @@ func _physics_process(delta: float) -> void:
 	assist.aim_active = pilot.aim_active
 	if "yaw_gain_scale" in assist:
 		assist.yaw_gain_scale = RUDDER_BOOST if pilot.rudder_boost else 1.0
+	if "response_scale" in assist:
+		assist.response_scale = pow(RESPONSE_RANGE, (clampf(pilot.response, 0.0, 1.0) - 0.5) * 2.0)
 	# Stronger push: the instructor may use more of the negative-g range (C: 60 % of the
 	# positive limit; real pilots and engines tolerated less, but it keeps nose-down control).
 	assist.negative_g_limit = maxf(spec.negative_g_limit, PUSH_BOOST * spec.g_limit) if pilot.push_boost else spec.negative_g_limit

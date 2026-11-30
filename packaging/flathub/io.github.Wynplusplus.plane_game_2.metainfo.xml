@@ -71,6 +71,11 @@
     <content_attribute id="social-chat">intense</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.13.0" date="2026-11-30">
+      <description>
+        <p>Mouse aim slows down while zoomed; new instructor response slider (smooth to sharp).</p>
+      </description>
+    </release>
     <release version="0.12.10" date="2026-11-30">
       <description>
         <p>Stronger push in mouse aim.</p>
