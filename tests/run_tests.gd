@@ -24,6 +24,8 @@ func _run() -> void:
 			if filter == "" or file.contains(filter):
 				failed.append(file.get_basename() + " (script failed to load)")
 				print("  FAIL %s: script failed to load" % file)
+				if OS.get_environment("GITHUB_ACTIONS") == "true":
+					print("::error title=%s::script failed to load" % file)
 			continue
 		for method: Dictionary in script.get_script_method_list():
 			var name: String = method.name
@@ -48,6 +50,9 @@ func _run() -> void:
 				print("  FAIL %s (%d ms)" % [label, ms])
 				for e in case.errors:
 					print("       - " + e)
+				if OS.get_environment("GITHUB_ACTIONS") == "true":
+					# Annotations are visible on the run page without the logs.
+					print("::error title=%s::%s | %s" % [label, "; ".join(case.errors).left(400), " / ".join(case.log_lines).left(300)])
 			for line in case.log_lines:
 				print("       | " + line)
 	print("%d passed, %d failed" % [passed, failed.size()])
