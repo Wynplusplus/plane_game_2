@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.12.7 (2026-11-30)
+## 0.12.8 (2026-11-30)
+
+- Online: clients process server updates every physics step, so other aircraft move
+  smoothly on slower computers too (updates arrived in clumps there).
+- The 0.12.7 release build stopped on that test; 0.12.8 includes its change (below).
+
+## 0.12.7 (2026-11-30, not published)
 
 - Imported propellers spin about the right axis. Each model's propeller nodes have their own
   frame, so a fixed axis made them tumble sideways; the axis is now worked out per propeller

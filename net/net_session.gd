@@ -712,6 +712,12 @@ func _physics_process(delta: float) -> void:
 		_record_tick()
 	if not _connected():
 		return
+	# Clients poll every physics tick, not only once per rendered frame: when a slow machine
+	# runs several physics steps per frame, snapshots would otherwise arrive in clumps. (The
+	# server keeps the engine's per-frame poll: polling inside its physics step broke the
+	# damage-change bookkeeping.)
+	if not is_server:
+		multiplayer.poll()
 	_release_simulated()
 	_tick += 1
 	if is_server:
